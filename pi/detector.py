@@ -1,0 +1,126 @@
+"""Delivery Driver Detector - Tier 1 (Raspberry Pi).
+
+Listens on the USB mic, runs the Edge Impulse keyword model every 0.5 s on the
+last 2 s of audio, and sends a 3 s clip to the desktop server (Tier 2) when it
+hears a keyword. The server double-checks it and decides whether to notify.
+"""
+import io
+import os
+import subprocess
+import time
+import wave
+
+import numpy as np
+import requests
+
+from ei_runner import ImpulseRunner
+
+DESKTOP_IP = "192.168.254.103"
+MIC = "plughw:2,0"
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODEL = os.path.join(HERE, "model.eim")
+
+RATE = 16000
+WINDOW = 2 * RATE        # 2-second window, same as in Edge Impulse
+STEP = RATE // 2         # classify every 0.5 s
+THRESHOLD = 0.80         # only notify when the model is at least 80% sure
+COOLDOWN = 10            # seconds between notifications
+CONSECUTIVE = 1          # same keyword must win this many checks in a row
+HISTORY = 3 * RATE       # clip sent to the server: 3 s, so the whole word fits
+AFTER = RATE             # after a detection, keep recording 1 s more before sending
+
+KEYWORDS = {
+    "taopo": "Someone said 'Tao po' at the gate",
+    "shopee": "Shopee delivery at the gate!",
+}
+
+
+def to_wav_bytes(samples):
+    """Pack int16 samples into an in-memory WAV file."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(samples.astype(np.int16).tobytes())
+    return out.getvalue()
+
+
+def send_detection(label, confidence, samples):
+    """Send the detection and its 3-second clip to the Tier 2 server, which verifies it."""
+    try:
+        r = requests.post(
+            f"http://{DESKTOP_IP}:5000/detection",
+            data={"label": label, "confidence": round(confidence, 3)},
+            files={"audio": ("clip.wav", to_wav_bytes(samples), "audio/wav")},
+            timeout=5,
+        )
+        res = r.json()
+        v = res.get("verifier_label")
+        v_text = f"verifier says {v} {res['verifier_conf']:.2f}" if v else "no verifier yet"
+        print(f"  -> server: {res['status'].upper()} ({v_text})")
+    except (requests.RequestException, ValueError, KeyError) as e:
+        print("  -> send failed:", e)
+
+
+def main():
+    runner = ImpulseRunner(MODEL)
+    info = runner.init()
+    params = info.get("model_parameters", {})
+    labels = params.get("labels")
+    n_inputs = params.get("input_features_count")
+    print(f"Model loaded. Labels: {labels}. Expects {n_inputs} samples.")
+    if n_inputs and n_inputs != WINDOW:
+        print(f"WARNING: model expects {n_inputs} samples but WINDOW is {WINDOW}. "
+              "Check the window size in Edge Impulse.")
+
+    proc = subprocess.Popen(
+        ["arecord", "-D", MIC, "-f", "S16_LE", "-r", str(RATE), "-c", "1", "-t", "raw", "-q"],
+        stdout=subprocess.PIPE,
+    )
+
+    buf = np.zeros(HISTORY, dtype=np.int16)   # last 3 s of audio
+    last_sent = 0
+    streak, streak_label = 0, None
+    print("Listening... press Ctrl+C to stop")
+    try:
+        while True:
+            data = proc.stdout.read(STEP * 2)
+            if len(data) < STEP * 2:
+                print("\nMic stopped - check the card number")
+                break
+            buf = np.concatenate([buf[STEP:], np.frombuffer(data, dtype=np.int16)])
+
+            t0 = time.time()
+            res = runner.classify(buf[-WINDOW:].astype(np.float32).tolist())
+            ms = (time.time() - t0) * 1000
+
+            scores = res["result"]["classification"]
+            top = max(scores, key=scores.get)
+            conf = scores[top]
+            print(f"\r{top:<8} {conf:.2f}   ({ms:.0f} ms)      ", end="", flush=True)
+
+            # Count how many checks in a row agree on the same keyword
+            if top in KEYWORDS and conf >= THRESHOLD:
+                streak = streak + 1 if top == streak_label else 1
+                streak_label = top
+            else:
+                streak, streak_label = 0, None
+
+            if streak >= CONSECUTIVE and time.time() - last_sent > COOLDOWN:
+                last_sent = time.time()
+                streak, streak_label = 0, None
+                print(f"\nDETECTED {top} ({conf:.2f}) - recording 1 s more, then sending clip")
+                # the word may still be going on: grab 1 more second so the clip holds all of it
+                extra = proc.stdout.read(AFTER * 2)
+                buf = np.concatenate([buf, np.frombuffer(extra, dtype=np.int16)])[-HISTORY:]
+                send_detection(top, conf, buf.copy())
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        proc.terminate()
+        runner.stop()
+
+
+if __name__ == "__main__":
+    main()

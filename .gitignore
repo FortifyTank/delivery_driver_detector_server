@@ -1,0 +1,14 @@
+# Audio data and recordings (too large / personal for Git)
+data/
+labeled/
+detections/
+*.wav
+detections.db
+
+# Trained model binaries (metrics.json and registry.json are kept)
+models/*/model.pt
+*.eim
+
+# Logs and Python cache
+train.log
+__pycache__/
