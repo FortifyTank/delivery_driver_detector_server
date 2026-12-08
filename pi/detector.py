@@ -29,6 +29,7 @@ BLOCKED_COOLDOWN = 2     # short pause after a BLOCKED one, so a false trigger c
 CONSECUTIVE = 1          # same keyword must win this many checks in a row
 HISTORY = 3 * RATE       # clip sent to the server: 3 s, so the whole word fits
 AFTER = RATE             # after a detection, keep recording 1 s more before sending
+RELOAD_EVERY = 60        # checks (x 0.5 s = 30 s) between looks for a new model.eim from cloud_sync.py
 
 KEYWORDS = {
     "taopo": "Someone said 'Tao po' at the gate",
@@ -66,7 +67,15 @@ def send_detection(label, confidence, samples):
         return None
 
 
+def model_signature():
+    """Changes when cloud_sync.py swaps in a new model.eim."""
+    st = os.stat(MODEL)
+    return (st.st_ino, st.st_mtime_ns, st.st_size)
+
+
 def main():
+    model_sig = model_signature()
+    checks = 0
     runner = ImpulseRunner(MODEL)
     info = runner.init()
     params = info.get("model_parameters", {})
@@ -97,6 +106,24 @@ def main():
             t0 = time.time()
             res = runner.classify(buf[-WINDOW:].astype(np.float32).tolist())
             ms = (time.time() - t0) * 1000
+
+            # a new model.eim was deployed from the cloud: load it without stopping
+            checks += 1
+            if checks % RELOAD_EVERY == 0:
+                try:
+                    sig = model_signature()
+                except OSError:
+                    sig = model_sig
+                if sig != model_sig:
+                    model_sig = sig
+                    try:
+                        new_runner = ImpulseRunner(MODEL)
+                        new_runner.init()
+                        runner.stop()
+                        runner = new_runner
+                        print("\nNew model.eim found - reloaded it")
+                    except Exception as e:
+                        print(f"\nNew model.eim could not load ({e}) - keeping the old one")
 
             scores = res["result"]["classification"]
             top = max(scores, key=scores.get)

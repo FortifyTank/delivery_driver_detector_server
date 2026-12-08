@@ -18,10 +18,17 @@ from plyer import notification
 
 from verifier import HERE, KEYWORDS, LABELS, Verifier, load_registry, read_wav, save_registry
 
+try:   # cloud loop for the Pi model (needs `py -m pip install requests`)
+    import cloud_sync
+    CLOUD_ERROR = None
+except ImportError as e:
+    cloud_sync, CLOUD_ERROR = None, f"{e} - run: py -m pip install requests"
+
 DB = os.path.join(HERE, "detections.db")
 CLIPS_DIR = os.path.join(HERE, "detections")
 LABELED_DIR = os.path.join(HERE, "labeled")
 TRAIN_LOG = os.path.join(HERE, "train.log")
+CLOUD_LOG = os.path.join(HERE, "cloud.log")
 VERIFY_THRESHOLD = 0.5   # verifier must give the Pi's keyword at least this probability
 
 MESSAGES = {
@@ -34,6 +41,7 @@ logging.getLogger("werkzeug").setLevel(logging.WARNING)   # hide per-request log
 verifier = Verifier()
 verifier_lock = threading.Lock()
 train_proc = None
+cloud_proc = None
 os.makedirs(CLIPS_DIR, exist_ok=True)
 
 
@@ -126,7 +134,8 @@ def dashboard():
     reg = load_registry()
     return render_template_string(PAGE, rows=rows, stats=stats, labels=LABELS,
                                   versions=list(reversed(reg["versions"])), active=reg["active"],
-                                  training=is_training(), latest=rows[0]["id"] if rows else 0)
+                                  training=is_training(), latest=rows[0]["id"] if rows else 0,
+                                  cloud=cloud_info(), cloud_running=is_cloud_running())
 
 
 @app.route("/clips/<path:name>")
@@ -187,6 +196,54 @@ def activate(version):
     return redirect("/")
 
 
+# ---------- cloud loop for the Pi model (Edge Impulse) ----------
+
+def is_cloud_running():
+    return cloud_proc is not None and cloud_proc.poll() is None
+
+
+def cloud_info():
+    """What the dashboard shows about the Pi model versions."""
+    if cloud_sync is None:
+        return {"error": CLOUD_ERROR, "versions": [], "active": None, "pending": 0}
+    reg = cloud_sync.read_json(cloud_sync.REGISTRY, {"active": None, "versions": []})
+    error = None if os.path.exists(cloud_sync.CONFIG) else "ei_config.json is missing (see docs/SETUP_GUIDE.md)"
+    try:
+        pending = cloud_sync.pending_count()
+    except Exception:
+        pending = 0
+    return {"error": error, "versions": list(reversed(reg["versions"])), "active": reg["active"],
+            "pending": pending}
+
+
+def start_cloud(args):
+    global cloud_proc
+    if cloud_sync is None or is_cloud_running():
+        return
+    log = open(CLOUD_LOG, "w")
+    cloud_proc = subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "cloud_sync.py"), *args],
+                                  cwd=HERE, stdout=log, stderr=subprocess.STDOUT)
+
+
+@app.route("/cloud_sync", methods=["POST"])
+def cloud_sync_start():
+    start_cloud([])
+    return {"status": "started"}
+
+
+@app.route("/pi_deploy/<version>", methods=["POST"])
+def pi_deploy(version):
+    if version in {v["version"] for v in cloud_info()["versions"]}:
+        start_cloud(["--deploy", version])
+    return {"status": "started"}
+
+
+@app.route("/cloud_status")
+def cloud_status():
+    text = open(CLOUD_LOG).read() if os.path.exists(CLOUD_LOG) else ""
+    return {"running": is_cloud_running(), "log": text[-4000:]}
+
+
 @app.route("/api/state")
 def state():
     with db() as conn:
@@ -232,6 +289,7 @@ PAGE = """<!doctype html>
  button.primary{background:linear-gradient(to bottom,#75b022 5%,#588a1b 95%);color:#d2efa9;font-size:15px;padding:10px 22px}
  button.primary:hover{background:linear-gradient(to bottom,#8ed629 5%,#6aa621 95%);color:#fff}
  button:disabled{background:#3d4450;color:var(--dim);cursor:default}
+ .pending{color:var(--blue);font-weight:700}
  .active{background:linear-gradient(to right,#75b022,#588a1b);color:#fff;border-radius:2px;padding:3px 8px;font-size:11px;letter-spacing:1px}
  pre{background:#0e141b;color:#a4d007;border:1px solid var(--line);padding:12px;border-radius:3px;max-height:260px;overflow:auto;font-size:12px}
  audio{height:30px;border-radius:15px}
@@ -240,7 +298,8 @@ PAGE = """<!doctype html>
 <div class="topbar">
  <div class="brand">Delivery <span>Detector</span></div>
  <a href="#detections">Detections</a>
- <a href="#models">Models</a>
+ <a href="#models">Verifier</a>
+ <a href="#pimodel">Pi model</a>
 </div>
 <div class="wrap">
 <h1>Dashboard</h1>
@@ -295,6 +354,31 @@ PAGE = """<!doctype html>
 {% endfor %}
 </table>
 
+<h2 id="pimodel">Pi model versions (Edge Impulse cloud)</h2>
+{% if cloud.error %}<p class="muted">Cloud loop not ready: {{ cloud.error }}</p>{% else %}
+<p><button class="primary" id="cloudbtn" onclick="cloudSync()" {{ 'disabled' if cloud_running }}>
+ {{ 'Working...' if cloud_running else 'Update Pi model (cloud)' }}</button>
+ <span class="muted"><b class="pending">{{ cloud.pending }}</b> new clips waiting.
+ Uploads them to Edge Impulse, retrains there, and deploys the new model to the Pi if it is not worse (about 5-15 min).</span></p>
+{% endif %}
+<pre id="cloudlog" style="display:{{ 'block' if cloud_running else 'none' }}"></pre>
+<table>
+<tr><th>Version</th><th>Created</th><th>Clips in cloud</th><th>Test windows</th><th>Accuracy</th><th>Per class</th><th></th></tr>
+{% for v in cloud.versions %}
+<tr>
+ <td>{{ v.version }}</td><td>{{ v.created.replace("T"," ") }}</td>
+ <td>{{ v.uploaded_total }}{% if v.new_clips %} <span class="muted">(+{{ v.new_clips }})</span>{% endif %}</td>
+ <td>{{ v.test_samples }}</td>
+ <td>{{ "%.1f"|format(v.accuracy*100) }}%</td>
+ <td class="muted">{% for k, a in v.per_class|dictsort %}{{ k }} {{ "%.0f"|format(a*100) }}%{{ "  " if not loop.last }}{% else %}{{ v.note or "-" }}{% endfor %}</td>
+ <td>{% if v.version == cloud.active %}<span class="active">ON PI</span>{% else %}
+   <button onclick="deployPi('{{ v.version }}')" {{ 'disabled' if cloud_running }}>Deploy to Pi</button>{% endif %}</td>
+</tr>
+{% else %}
+<tr><td colspan="7" class="muted">No versions yet. Click "Update Pi model (cloud)". The model on the Pi now is saved as v1 first.</td></tr>
+{% endfor %}
+</table>
+
 <script>
 const latest = {{ latest }};
 async function setLabel(id, label) {
@@ -321,7 +405,26 @@ setInterval(async () => {
   const playing = [...document.querySelectorAll('audio')].some(a => !a.paused);
   if (s.latest !== latest && !playing) location.reload();
 }, 3000);
+async function cloudSync() {
+  await fetch('/cloud_sync', {method: 'POST'});
+  document.getElementById('cloudbtn').disabled = true;
+  document.getElementById('cloudbtn').textContent = 'Working...';
+  pollCloud();
+}
+async function deployPi(v) {
+  if (!confirm('Copy ' + v + ' to the Raspberry Pi?')) return;
+  await fetch('/pi_deploy/' + v, {method: 'POST'});
+  pollCloud();
+}
+async function pollCloud() {
+  const log = document.getElementById('cloudlog');
+  log.style.display = 'block';
+  const s = await (await fetch('/cloud_status')).json();
+  log.textContent = s.log; log.scrollTop = log.scrollHeight;
+  if (s.running) setTimeout(pollCloud, 2000); else setTimeout(() => location.reload(), 4000);
+}
 {% if training %}pollTraining();{% endif %}
+{% if cloud_running %}pollCloud();{% endif %}
 </script>
 </div>
 </body></html>"""

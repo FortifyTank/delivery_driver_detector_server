@@ -236,8 +236,10 @@ Say **"Tao po!"** → `DETECTED taopo ...` → `-> server: NOTIFIED ...`, plus a
 1. **Window 2**: press **Ctrl+C** to stop the detector.
 2. Turn off the Pi safely, from the desktop:
    ```
-   ssh raspi "sudo shutdown now"
+   ssh -t raspi "sudo shutdown now"
    ```
+   Type the Pi password if asked. `-t` is needed so `sudo` can ask for it.
+   `Connection ... closed by remote host` is normal: the Pi is turning off.
    Wait until the Pi's **green light stops blinking** (about 20 s) before unplugging the power.
 3. **Window 1**: press **Ctrl+C** to stop the server. Everything is already saved.
 
@@ -255,8 +257,8 @@ Say **"Tao po!"** → `DETECTED taopo ...` → `-> server: NOTIFIED ...`, plus a
 | Copy recorded clips from the Pi to the desktop | `scp -r raspi:~/delivery_driver_detector/data .` |
 | Record training clips | `ssh -t raspi "cd ~/delivery_driver_detector && python3 record_samples.py taopo"` |
 | Check power problems | `ssh raspi "vcgencmd get_throttled"` (`throttled=0x0` = OK) |
-| Restart the Pi | `ssh raspi "sudo reboot"` |
-| Shut down the Pi | `ssh raspi "sudo shutdown now"` |
+| Restart the Pi | `ssh -t raspi "sudo reboot"` |
+| Shut down the Pi | `ssh -t raspi "sudo shutdown now"` |
 
 After you edit `pi\detector.py` on the desktop, copy it to the Pi again and restart the detector.
 
@@ -276,3 +278,83 @@ After you edit `pi\detector.py` on the desktop, copy it to the Pi again and rest
 | `ModuleNotFoundError: numpy` / `requests` on the Pi | Repeat step 3.1. |
 | `pip` or `python` not recognized on the desktop | Use `py -m pip ...` and `py ...`. |
 | Low-voltage warning (`0x50005`) | The power supply is too weak. Use the official Pi supply, keep sessions short, and always shut down properly. |
+
+---
+
+## Part 8: Cloud loop (update the Pi model through Edge Impulse)
+
+The Pi model can learn from the clips you label on the dashboard.
+`cloud_sync.py` uploads new labeled clips to Edge Impulse, retrains the Pi model in the cloud,
+tests it, builds a new `model.eim`, and copies it to the Pi if it isn't worse.
+`detector.py` reloads the new model by itself, so you don't need to restart it.
+
+```
+Pi (Edge) ──clips──► Desktop (Edge server) ──labeled clips──► Edge Impulse (Cloud)
+    ▲                                                          retrain + test + build
+    └─────────── new model.eim (over SSH) ◄─── Desktop ◄──────────── model.eim
+```
+
+### 8.1 One-time setup
+
+1. 🖥️ **Desktop CMD**: install the extra package:
+   ```
+   py -m pip install requests
+   ```
+2. Create `ei_config.json` in the project folder (it is in `.gitignore`, so it is never committed):
+   ```json
+   {
+     "project_id": 1178952,
+     "api_key": "ei_your_key"
+   }
+   ```
+   Get the key from Edge Impulse Studio → **Dashboard → Keys** (role **Admin**).
+3. Copy the updated `detector.py` to the Pi once (this version can reload a new model):
+   ```
+   scp pi\detector.py raspi:~/delivery_driver_detector/
+   ```
+4. Make sure `ssh raspi` logs in **without a password** (Part 2.3 and 2.4). The sync can't type a password.
+
+### 8.2 Using it
+
+1. Label clips on the dashboard as usual.
+2. When **"N new clips waiting"** reaches about **100 to 150**, click **Update Pi model (cloud)** in the **Pi model** section.
+3. Watch the log. A run takes about 5 to 15 minutes:
+   `UPLOAD → RETRAIN → TEST → BUILD → DEPLOY`
+4. The new version appears in the table with its accuracy. **ON PI** marks the one running on the Pi.
+   Within about 30 s, the Pi window prints `New model.eim found - reloaded it`.
+
+Leave the Pi and `detector.py` running during the update.
+
+- If the new model scores more than 2 points lower, it is **saved but not deployed**.
+- To go back to any version, click **Deploy to Pi** next to it.
+
+You can also run it from the Command Prompt:
+
+| Command | What it does |
+|---|---|
+| `py cloud_sync.py` | Full loop |
+| `py cloud_sync.py --upload-only` | Only send new clips to Edge Impulse |
+| `py cloud_sync.py --no-deploy` | Train and download, but don't touch the Pi |
+| `py cloud_sync.py --force` | Deploy even if accuracy went down |
+| `py cloud_sync.py --deploy v1` | Put an older version back on the Pi |
+
+### 8.3 How it decides what to upload
+
+- 3-second detection clips are cut to their **loudest 2 seconds**, because the Pi model uses 2-second windows.
+- Edge Impulse splits new clips into training and testing by itself.
+- `data/` clips from before the first Edge Impulse model were uploaded by hand, so they are skipped.
+- If you change a clip's label on the dashboard, the old sample is deleted in Edge Impulse and re-uploaded with the new label.
+- Each version is kept in `pi_models/vN/model.eim` (not in Git). Their accuracy is in `pi_models/registry.json` (in Git).
+
+Test accuracy is measured on Edge Impulse's test set, which grows each time. That's why a small drop (up to 2 points) is still allowed.
+
+### 8.4 Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Cloud loop not ready: No module named 'requests'` | `py -m pip install requests`, then restart the server |
+| `ei_config.json is missing` | Create it (8.1 step 2) in the project folder, not in `docs` |
+| `API key is wrong (401)` | Check the key in `ei_config.json`, or make a new one |
+| `scp failed` / `ssh failed` | The Pi is off, or `ssh raspi` still asks for a password (Part 2.3) |
+| `build failed` | The log lists the project's Linux targets. Tell Claude what it printed |
+| Pi never prints `reloaded it` | The Pi still has the old `detector.py`. Repeat 8.1 step 3 and restart it |

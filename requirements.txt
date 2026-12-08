@@ -2,3 +2,4 @@ flask
 plyer
 numpy
 torch
+requests

@@ -15,3 +15,5 @@ __pycache__/
 
 # Edge Impulse API key (never commit)
 ei_config.json
+cloud.log
+pi_models/uploaded.json

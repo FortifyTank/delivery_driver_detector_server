@@ -1,5 +1,5 @@
 {
-  "active": "v5",
+  "active": "v6",
   "versions": [
     {
       "version": "v1",
@@ -50,6 +50,16 @@
       "false_alarm_rate": 0.08571428571428572,
       "keyword_miss_rate": 0.027777777777777776,
       "latency_ms": 2.04
+    },
+    {
+      "version": "v6",
+      "created": "2026-12-08T16:12:46",
+      "n_train": 324,
+      "n_val": 81,
+      "accuracy": 0.9382716049382716,
+      "false_alarm_rate": 0.04878048780487805,
+      "keyword_miss_rate": 0.025,
+      "latency_ms": 2.99
     }
   ]
 }

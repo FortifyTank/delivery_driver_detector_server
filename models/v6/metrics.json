@@ -1,0 +1,52 @@
+{
+  "version": "v6",
+  "created": "2026-12-08T16:12:46",
+  "n_train": 324,
+  "n_val": 81,
+  "clips_per_label": {
+    "noise": 103,
+    "shopee": 102,
+    "taopo": 99,
+    "unknown": 101
+  },
+  "epochs": 40,
+  "best_epoch": 40,
+  "parameters": 72500,
+  "train_seconds": 121.2,
+  "latency_ms": 2.99,
+  "accuracy": 0.9382716049382716,
+  "false_alarm_rate": 0.04878048780487805,
+  "keyword_miss_rate": 0.025,
+  "per_class_recall": {
+    "noise": 1.0,
+    "shopee": 0.9,
+    "taopo": 1.0,
+    "unknown": 0.85
+  },
+  "confusion_matrix": [
+    [
+      21,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      18,
+      1,
+      1
+    ],
+    [
+      0,
+      0,
+      20,
+      0
+    ],
+    [
+      1,
+      1,
+      1,
+      17
+    ]
+  ]
+}

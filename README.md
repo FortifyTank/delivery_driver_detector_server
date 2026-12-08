@@ -44,6 +44,10 @@ delivery_driver_detector_server/        ← this repo (runs on the desktop PC)
 ├── server.py           Tier 2 server + dashboard
 ├── verifier.py         verifier model: features, CNN, version registry
 ├── train.py            trains a new verifier version
+├── cloud_sync.py       cloud loop: upload clips → retrain in Edge Impulse → deploy model.eim to the Pi
+├── ei_config.json      Edge Impulse project ID + API key (you create it; NOT in Git)
+├── pi_models/          Pi model versions (vN/model.eim not in Git; registry.json in Git)
+├── docs/               setup guide, project spec, project context
 ├── requirements.txt    Python packages for the PC
 ├── .gitignore          keeps audio, database and model files out of Git
 ├── pi/                 files that run on the Raspberry Pi
@@ -171,6 +175,8 @@ scp -r fortifytank@192.168.254.118:~/delivery_driver_detector/data .
 They go into `data/<label>/` and are used by the next **Retrain now**.
 
 ### C. Update the Pi model (Edge Impulse)
+
+> **Automatic way (cloud loop):** click **Update Pi model (cloud)** on the dashboard, or run `py cloud_sync.py`. It uploads new labeled clips, retrains in Edge Impulse, and deploys the new `model.eim` to the Pi by itself. Setup and details: [`docs/SETUP_GUIDE.md`](docs/SETUP_GUIDE.md), Part 8. The manual steps below still work.
 
 Project: Edge Impulse Studio → `delivery_driver_detector`.
 

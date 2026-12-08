@@ -1,6 +1,6 @@
 PROJECT CONTEXT FOR A NEW CHAT
 Delivery Driver Detector (CEMCLRN / MAC-LRN end-of-term project, 1T2627)
-Last updated: 2026-12-08
+Last updated: 2026-12-08 (afternoon: cloud loop built, cooldown fix restored)
 
 Read this file first, then README.md (how to run and maintain the system, in the
 main project folder) and "MLSys Project Specifications.pdf" (the official
@@ -39,9 +39,11 @@ Environment question: both tiers are "Edge" (Pi = edge device, desktop = edge
 server). The instructor said OK to this setup verbally. Advice given: get it in
 writing; in the report, also mention Edge Impulse cloud is used to train the
 Pi model. The Pi is Edge, not TinyML (TinyML = microcontrollers). Do not claim
-TinyML. Optional upgrade discussed but NOT built ("Option A"): desktop uploads
-labeled clips to Edge Impulse via API, cloud retrains, new model.eim is
-downloaded and deployed to the Pi automatically (Edge -> Edge server -> Cloud).
+TinyML. "Option A" is now BUILT (2026-12-08, cloud_sync.py): desktop uploads
+labeled clips to Edge Impulse via API, cloud retrains + tests + builds, new
+model.eim is downloaded and deployed to the Pi over SSH, and detector.py
+hot-reloads it (Edge -> Edge server -> Cloud -> Edge). First real run still
+needs testing on the user's PC. Edge Impulse project ID 1178952.
 
 ======================================================================
 3. HARDWARE AND NETWORK
@@ -65,6 +67,13 @@ downloaded and deployed to the Pi automatically (Edge -> Edge server -> Cloud).
 ======================================================================
 4. FILES (this folder = the GitHub repo, made with GitHub Desktop)
 ======================================================================
+cloud_sync.py    Cloud loop for the Pi model (Edge Impulse API): upload loudest
+                 2 s of new labeled clips (split endpoint), retrain, test,
+                 build runner-linux-aarch64 float32, download, deploy over
+                 SSH (alias raspi) if accuracy >= current - 2 pts. Versions in
+                 pi_models/ (registry.json in Git). Dashboard button
+                 "Update Pi model (cloud)". Key in ei_config.json (gitignored).
+docs/            SETUP_GUIDE.md (desktop + Pi + SSH + cloud), spec PDF, this file.
 server.py        Tier 2 Flask server + dashboard (http://localhost:5000).
                  POST /detection (label, confidence, WAV) -> verify -> notify or
                  block; SQLite log detections.db; /label, /retrain, /activate.
@@ -96,8 +105,8 @@ README.md        Full how-to: setup, daily start order, labeling/retraining,
 Not in Git (back these up to Google Drive): data/, labeled/, detections/,
 detections.db, models/*/model.pt, pi/model.eim.
 
-!! KNOWN ISSUE (found 2026-12-08): pi/detector.py on the desktop is the version
-WITHOUT the cooldown fix. The fix (COOLDOWN = 10 only after a NOTIFIED
+FIXED 2026-12-08 (desktop + Pi): cooldown fix restored. Old note:
+pi/detector.py on the desktop was the version WITHOUT the cooldown fix. The fix (COOLDOWN = 10 only after a NOTIFIED
 detection, BLOCKED_COOLDOWN = 2 after a blocked one, prints "(heard X but in
 cooldown...)") was written on Dec 1 but is missing here. Without it, a false
 trigger (e.g. typing) starts a 10 s cooldown that silently swallows a real
@@ -180,7 +189,7 @@ Not measured yet: end-to-end latency (detection -> notification); fraction of
 ======================================================================
 9. OPEN TO-DO LIST
 ======================================================================
-[ ] Restore the cooldown fix in pi/detector.py (desktop + Pi), see section 4.
+[x] Restore the cooldown fix in pi/detector.py (desktop + Pi), see section 4.
 [ ] Every group member commits at least once to the GitHub repo.
 [ ] Group: more voices for all labels, retrain Edge Impulse (v2), deploy new
     model.eim to the Pi, record results.
@@ -188,7 +197,11 @@ Not measured yet: end-to-end latency (detection -> notification); fraction of
 [ ] Measure end-to-end latency; compute notification precision edge vs cascade.
 [ ] Finish the report (ACM format) and prepare the 15-minute demo.
 [ ] Back up data/, labeled/, models/, detections.db to Google Drive.
-[ ] Optional: auto-start detector on Pi boot (systemd); Option A cloud loop.
+[ ] Optional: auto-start detector on Pi boot (systemd).
+[ ] First real run of the cloud loop (docs/SETUP_GUIDE.md Part 8); record results.
+[ ] verifier.py on the desktop has NO sliding-window predict / loudest-window
+    helper (read_wav keeps only the first 2 s of the 3 s clip). Check if this
+    was lost like the cooldown fix; restore if needed.
 
 ======================================================================
 10. HOW TO HELP THIS USER
