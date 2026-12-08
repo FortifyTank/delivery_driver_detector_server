@@ -197,24 +197,53 @@ def state():
 PAGE = """<!doctype html>
 <html><head><meta charset="utf-8"><title>Delivery Driver Detector</title>
 <style>
- body{font-family:system-ui,Segoe UI,sans-serif;margin:24px;background:#f6f7f9;color:#222}
- h1{margin:0 0 4px} h2{margin-top:28px}
- .muted{color:#777;font-size:14px}
- .stats{display:flex;gap:12px;margin:16px 0}
- .card{background:#fff;border-radius:10px;padding:12px 18px;box-shadow:0 1px 3px #0001}
- .card b{font-size:22px;display:block}
- table{border-collapse:collapse;width:100%;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px #0001}
- th,td{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;font-size:14px;vertical-align:middle}
- th{background:#fafafa}
- .notified{color:#0a7a3d;font-weight:600} .blocked{color:#b3261e;font-weight:600}
- button{border:1px solid #ccc;background:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;margin:1px}
- button.sel{background:#2563eb;color:#fff;border-color:#2563eb}
- button.primary{background:#2563eb;color:#fff;border-color:#2563eb;padding:8px 14px}
- .active{background:#0a7a3d;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}
- pre{background:#111;color:#ddd;padding:12px;border-radius:8px;max-height:260px;overflow:auto;font-size:12px}
- audio{height:30px}
+ :root{color-scheme:dark;--bg:#1b2838;--top:#171a21;--panel:#16202d;--panel2:#1e2a38;--line:#2a475e;
+   --text:#c7d5e0;--dim:#8f98a0;--blue:#66c0f4;--green:#a4d007;--red:#c94c4c}
+ *{box-sizing:border-box}
+ body{font-family:"Motiva Sans",Arial,Helvetica,sans-serif;margin:0;color:var(--text);
+   background:radial-gradient(ellipse at top,#2a475e 0%,var(--bg) 55%) fixed;min-height:100vh}
+ .topbar{background:var(--top);display:flex;align-items:center;gap:28px;padding:0 32px;height:64px;
+   box-shadow:0 2px 8px #0008;position:sticky;top:0;z-index:5}
+ .brand{font-size:20px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#dcdedf}
+ .brand span{color:var(--blue)}
+ .topbar a{color:var(--dim);text-decoration:none;font-size:13px;letter-spacing:1px;text-transform:uppercase;padding:22px 0;border-bottom:3px solid transparent}
+ .topbar a:hover{color:#fff;border-color:var(--blue)}
+ .wrap{max-width:1200px;margin:0 auto;padding:28px 32px 60px}
+ h1{margin:0 0 4px;font-weight:300;font-size:30px;color:#fff}
+ h2{margin:36px 0 6px;font-size:14px;font-weight:400;letter-spacing:2px;text-transform:uppercase;color:#fff;
+   padding-bottom:6px;border-bottom:1px solid var(--line)}
+ .muted{color:var(--dim);font-size:13px}
+ .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:22px 0}
+ .card{background:linear-gradient(135deg,#1e2a38 0%,#16202d 100%);border:1px solid #ffffff0d;border-radius:3px;
+   padding:14px 18px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--dim)}
+ .card b{font-size:28px;font-weight:300;display:block;color:var(--blue);letter-spacing:0;text-transform:none}
+ table{border-collapse:collapse;width:100%;background:#0e141bb3;border-radius:3px;overflow:hidden;margin-top:10px}
+ th,td{padding:9px 12px;text-align:left;font-size:13px;vertical-align:middle}
+ th{background:#0e141b;color:var(--dim);font-weight:400;font-size:11px;text-transform:uppercase;letter-spacing:1px}
+ tr:nth-child(even) td{background:#ffffff05}
+ tr:hover td{background:#66c0f414}
+ td:first-child{color:var(--dim)}
+ .notified,.blocked,.unverified{font-size:11px;text-transform:uppercase;letter-spacing:1px;font-weight:700}
+ .notified{color:var(--green)} .blocked{color:var(--red)}
+ button{font:inherit;font-size:12px;border:0;border-radius:2px;padding:5px 10px;cursor:pointer;margin:1px;
+   color:#c7d5e0;background:#2a3f5a;transition:background .15s,color .15s}
+ button:hover{background:#4c6b22;color:#fff}
+ button.sel{background:linear-gradient(to bottom,#75b022 5%,#588a1b 95%);color:#fff}
+ button.primary{background:linear-gradient(to bottom,#75b022 5%,#588a1b 95%);color:#d2efa9;font-size:15px;padding:10px 22px}
+ button.primary:hover{background:linear-gradient(to bottom,#8ed629 5%,#6aa621 95%);color:#fff}
+ button:disabled{background:#3d4450;color:var(--dim);cursor:default}
+ .active{background:linear-gradient(to right,#75b022,#588a1b);color:#fff;border-radius:2px;padding:3px 8px;font-size:11px;letter-spacing:1px}
+ pre{background:#0e141b;color:#a4d007;border:1px solid var(--line);padding:12px;border-radius:3px;max-height:260px;overflow:auto;font-size:12px}
+ audio{height:30px;border-radius:15px}
+ ::-webkit-scrollbar{width:10px} ::-webkit-scrollbar-thumb{background:#2a475e;border-radius:5px} ::-webkit-scrollbar-track{background:var(--top)}
 </style></head><body>
-<h1>Delivery Driver Detector</h1>
+<div class="topbar">
+ <div class="brand">Delivery <span>Detector</span></div>
+ <a href="#detections">Detections</a>
+ <a href="#models">Models</a>
+</div>
+<div class="wrap">
+<h1>Dashboard</h1>
 <div class="muted">Tier 2 server: verifies detections from the Raspberry Pi, collects labels, retrains the verifier.</div>
 
 <div class="stats">
@@ -225,7 +254,7 @@ PAGE = """<!doctype html>
  <div class="card"><b>{{ active or "none" }}</b>active verifier</div>
 </div>
 
-<h2>Detections</h2>
+<h2 id="detections">Detections</h2>
 <div class="muted">Listen to each clip and click what was really said. Labeled clips are added to the training data.</div>
 <table>
 <tr><th>#</th><th>Time</th><th>Pi model</th><th>Verifier</th><th>Result</th><th>Clip</th><th>What was it really?</th></tr>
@@ -244,7 +273,7 @@ PAGE = """<!doctype html>
 {% endfor %}
 </table>
 
-<h2>Verifier model versions</h2>
+<h2 id="models">Verifier model versions</h2>
 <p><button class="primary" id="retrain" onclick="retrain()" {{ 'disabled' if training }}>
  {{ 'Training...' if training else 'Retrain now' }}</button>
  <span class="muted">Trains a new version from data/ (Pi recordings) + labeled/ (dashboard labels).</span></p>
@@ -294,6 +323,7 @@ setInterval(async () => {
 }, 3000);
 {% if training %}pollTraining();{% endif %}
 </script>
+</div>
 </body></html>"""
 
 

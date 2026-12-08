@@ -12,3 +12,6 @@ models/*/model.pt
 # Logs and Python cache
 train.log
 __pycache__/
+
+# Edge Impulse API key (never commit)
+ei_config.json

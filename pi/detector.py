@@ -24,7 +24,8 @@ RATE = 16000
 WINDOW = 2 * RATE        # 2-second window, same as in Edge Impulse
 STEP = RATE // 2         # classify every 0.5 s
 THRESHOLD = 0.80         # only notify when the model is at least 80% sure
-COOLDOWN = 10            # seconds between notifications
+COOLDOWN = 10            # seconds to wait after a NOTIFIED detection
+BLOCKED_COOLDOWN = 2     # short pause after a BLOCKED one, so a false trigger can't swallow a real keyword
 CONSECUTIVE = 1          # same keyword must win this many checks in a row
 HISTORY = 3 * RATE       # clip sent to the server: 3 s, so the whole word fits
 AFTER = RATE             # after a detection, keep recording 1 s more before sending
@@ -59,8 +60,10 @@ def send_detection(label, confidence, samples):
         v = res.get("verifier_label")
         v_text = f"verifier says {v} {res['verifier_conf']:.2f}" if v else "no verifier yet"
         print(f"  -> server: {res['status'].upper()} ({v_text})")
+        return res["status"]
     except (requests.RequestException, ValueError, KeyError) as e:
         print("  -> send failed:", e)
+        return None
 
 
 def main():
@@ -80,7 +83,7 @@ def main():
     )
 
     buf = np.zeros(HISTORY, dtype=np.int16)   # last 3 s of audio
-    last_sent = 0
+    cooldown_until = 0   # no new clips are sent before this time
     streak, streak_label = 0, None
     print("Listening... press Ctrl+C to stop")
     try:
@@ -107,14 +110,21 @@ def main():
             else:
                 streak, streak_label = 0, None
 
-            if streak >= CONSECUTIVE and time.time() - last_sent > COOLDOWN:
-                last_sent = time.time()
+            if streak >= CONSECUTIVE and time.time() < cooldown_until:
+                left = cooldown_until - time.time()
+                print(f"\n(heard {top} {conf:.2f} but in cooldown for {left:.0f} more s)")
+                streak, streak_label = 0, None
+            elif streak >= CONSECUTIVE:
                 streak, streak_label = 0, None
                 print(f"\nDETECTED {top} ({conf:.2f}) - recording 1 s more, then sending clip")
                 # the word may still be going on: grab 1 more second so the clip holds all of it
                 extra = proc.stdout.read(AFTER * 2)
                 buf = np.concatenate([buf, np.frombuffer(extra, dtype=np.int16)])[-HISTORY:]
-                send_detection(top, conf, buf.copy())
+                status = send_detection(top, conf, buf.copy())
+                # long cooldown only after a real notification; a blocked or failed
+                # send gets a short one so the next real "tao po" isn't missed
+                wait = COOLDOWN if status == "notified" else BLOCKED_COOLDOWN
+                cooldown_until = time.time() + wait
     except KeyboardInterrupt:
         print("\nStopped.")
     finally:

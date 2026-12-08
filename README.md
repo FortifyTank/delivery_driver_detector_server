@@ -80,6 +80,8 @@ delivery_driver_detector_server/        ← this repo (runs on the desktop PC)
 
 ## First-time setup
 
+> **New here?** Follow the full step-by-step guide in [`docs/SETUP_GUIDE.md`](docs/SETUP_GUIDE.md). It includes controlling the Pi from the desktop with SSH. The summary below is the short version.
+
 ### Desktop PC
 
 1. Install Python 3 from python.org (tick **Add python.exe to PATH**).
