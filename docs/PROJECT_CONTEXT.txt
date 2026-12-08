@@ -1,5 +1,8 @@
 PROJECT CONTEXT FOR A NEW CHAT
 Delivery Driver Detector (CEMCLRN / MAC-LRN end-of-term project, 1T2627)
+Team (De La Salle University): Matthew Drew Fabregas, Paul John Placer
+(corresponding author), David Angelo Obar, Kane Joshua Ibanez, John Albert Teoxon.
+Emails: firstname_lastname@dlsu.edu.ph (e.g. paul_placer@dlsu.edu.ph).
 Last updated: 2026-12-08 (afternoon: cloud loop built, cooldown fix restored)
 
 Read this file first, then README.md (how to run and maintain the system, in the

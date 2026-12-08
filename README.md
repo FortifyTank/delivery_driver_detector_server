@@ -1,8 +1,10 @@
 # Delivery Driver Detector
 
-A two-tier machine learning system that listens at the gate and notifies a PC when a delivery rider or visitor calls out **"Tao po!"** or **"Shopee!"**.
+A multi-tier machine learning system that listens at the gate and notifies a PC when a delivery rider or visitor calls out **"Tao po!"** or **"Shopee!"**.
 
-CEMCLRN / MAC-LRN end-of-term project: multi-tier ML system (Edge + Server).
+CEMCLRN / MAC-LRN end-of-term project: multi-tier ML system (**Edge** device + **Edge server** + **Cloud** training).
+
+**Team (De La Salle University):** Matthew Drew Fabregas, Paul John Placer, David Angelo Obar, Kane Joshua Ibanez, John Albert Teoxon.
 
 ---
 
@@ -24,14 +26,24 @@ CEMCLRN / MAC-LRN end-of-term project: multi-tier ML system (Edge + Server).
  │   3. dashboard (http://localhost:5000): listen to clips, label what was really said   │
  │   4. "Retrain now" ──► train.py trains a new verifier version from all labeled clips  │
  │   5. every version is kept (v1, v2, …) with its accuracy; the best one is ACTIVE      │
- └───────────────────────────────────────────────────────────────────────────────────────┘
+ │   6. "Update Pi model (cloud)" ──► cloud_sync.py (below)                              │
+ └───────────────────────────────────────────┬───────────────────────────────────────────┘
+                                             │  labeled clips (loudest 2 s) via Edge Impulse API
+ ┌───────────────────────────────────────────▼──────────── CLOUD: Edge Impulse Studio ───┐
+ │   retrain the Pi model ──► test it (accuracy) ──► build Linux AARCH64 model.eim        │
+ └───────────────────────────────────────────┬───────────────────────────────────────────┘
+                                             │  desktop downloads model.eim, keeps it as pi_models/vN,
+                                             │  copies it to the Pi over SSH if it is not worse
+                                             ▼
+                     Pi: detector.py notices the new model.eim and reloads it (no restart)
 ```
 
 | | Pi model (Tier 1) | PC verifier (Tier 2) |
 |---|---|---|
 | Purpose | Fast, light first filter that is always listening | Accurate second check before notifying |
-| Trained in | Edge Impulse (MFCC + 1D CNN) | `train.py` on the PC (log-mel + 2D CNN, PyTorch) |
-| How it changes | Retrain in Edge Impulse, copy new `model.eim` to the Pi | Dashboard **Retrain now** (uses your labels) |
+| Trained in | Edge Impulse cloud (MFCC + neural network) | `train.py` on the PC (log-mel + 2D CNN, PyTorch) |
+| How it changes | Dashboard **Update Pi model (cloud)** (`cloud_sync.py`) | Dashboard **Retrain now** (uses your labels) |
+| Versions kept in | `pi_models/` (v1, v2, …; ON PI marks the one in use) | `models/` (v1, v2, …; ACTIVE marks the one in use) |
 
 **Labels:** `taopo`, `shopee`, `unknown` (other talking), `noise` (no talking).
 
@@ -135,11 +147,12 @@ DETECTED taopo (0.98) - recording 1 s more, then sending clip
   -> server: NOTIFIED (verifier says taopo 0.92)   ← PC agreed, popup shown
   -> server: BLOCKED (verifier says noise 0.80)    ← PC disagreed, no popup
 (heard taopo 0.95 but in cooldown for 7 more s)    ← skipped: just notified
+New model.eim found - reloaded it                  ← a new Pi model arrived from the cloud loop
 ```
 
 ### Shutting down
 
-1. Pi: **Ctrl+C**, then `sudo shutdown now`. Wait for the green LED to stop before unplugging.
+1. Pi: **Ctrl+C**, then `sudo shutdown now` (from the desktop: `ssh -t raspi "sudo shutdown now"`). Wait for the green LED to stop before unplugging.
 2. Desktop: **Ctrl+C** in the server window. Everything is already saved.
 
 ---
@@ -204,7 +217,10 @@ Known weaknesses to target: typing / table tapping detected as `shopee` → add 
 | `pi/detector.py` | `CONSECUTIVE` | `1` | Checks in a row that must agree |
 | `pi/detector.py` | `COOLDOWN` | `10` | Seconds of silence after a **notified** detection |
 | `pi/detector.py` | `BLOCKED_COOLDOWN` | `2` | Seconds of pause after a **blocked** detection |
+| `pi/detector.py` | `RELOAD_EVERY` | `60` | Checks (× 0.5 s = 30 s) between looks for a new `model.eim` |
 | `server.py` | `VERIFY_THRESHOLD` | `0.5` | PC must give the keyword this probability to notify. Raise to `0.7` for fewer false alarms |
+| `cloud_sync.py` | `TOLERANCE` | `0.02` | A new Pi model is deployed only if its accuracy dropped by at most 2 points |
+| `ei_config.json` | `pi_host` / `pi_dir` | `raspi` / `~/delivery_driver_detector` | Where the cloud loop copies the new model |
 | `train.py` | `--epochs` | `40` | Training length (`py train.py --epochs 60`) |
 
 After editing `detector.py` on the desktop, copy it to the Pi again and restart it. After editing `server.py`, restart the server.
@@ -224,6 +240,7 @@ After editing `detector.py` on the desktop, copy it to the Pi again and restart 
 | Real keywords get blocked | Label them correctly and retrain; record more keyword clips with different voices. |
 | `pip` not recognized | Use `py -m pip …` instead. |
 | `python` opens the Microsoft Store | Use `py` instead of `python` on Windows. |
+| Cloud loop errors (`401`, `scp failed`, `build failed`) | See [`docs/SETUP_GUIDE.md`](docs/SETUP_GUIDE.md), Part 8.4. |
 
 ---
 
@@ -231,7 +248,7 @@ After editing `detector.py` on the desktop, copy it to the Pi again and restart 
 
 - Every member must commit their **own** work (at least one commit each). For shared work, add a line in the commit message: `Co-authored-by: Name <email>`.
 - Write meaningful messages, e.g. `Add cooldown after blocked detections`, not `update`.
-- **Never commit** audio clips, `detections.db`, `model.pt` or `model.eim` — `.gitignore` already blocks them. Share data through Google Drive instead.
+- **Never commit** audio clips, `detections.db`, `model.pt`, `model.eim` or `ei_config.json` (API key) — `.gitignore` already blocks them. Share data through Google Drive instead.
 - Never commit passwords.
 
 ---
@@ -241,4 +258,9 @@ After editing `detector.py` on the desktop, copy it to the Pi again and restart 
 | Date | Model | Data | Accuracy | False alarms | Notes |
 |---|---|---|---|---|---|
 | 2026-12-01 | Edge Impulse v1 | 206 clips, 1 voice | 86.5% (test) | `unknown` only 50% correct | typing detected as shopee |
-| 2026-12-01 | Verifier v1–v4 | data + 116 dashboard labels | see dashboard | see dashboard | 3-s clips fixed cut-off words |
+| 2026-12-01 | Verifier v1–v4 | data + 116 dashboard labels | 88.5–100% (val) | 0–15.6% | 3-s clips fixed cut-off words; random val splits, not comparable |
+| 2026-12-08 | Verifier v5 | 285 / 71 clips | 93.0% (val) | 8.6% | fixed val split from here on |
+| 2026-12-08 | Verifier v6 | 324 / 81 clips | 93.8% (val) | 4.9% | missed keywords 2.5%, 3.0 ms per clip |
+| 2026-12-08 | Edge Impulse v2 (cloud) | 356 clips, +150 real detections | 66.7% (test, 75 windows) | – | test set now includes noisy real clips; not comparable with v1 |
+| 2026-12-08 | Edge Impulse v3 (cloud) | 405 clips | 70.6% (test, 85 windows) | – | taopo 95%, shopee 68%, unknown 41%, noise 73%; ON PI |
+| 2026-12-01 → 08 | Live operation | 211 detections (210 labeled) | 79% of notifications correct | verifier blocked 83% of false triggers | edge model alone: 49% correct; 36 real keywords blocked |
