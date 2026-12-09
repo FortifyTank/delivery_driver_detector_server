@@ -65,15 +65,18 @@ Both sort a 2-second sound into the 4 labels in two steps: turn the audio into a
 | Data (v4) | 753 recordings, 25 min of audio, 592 train / 161 test |
 | Results (v4) | test 85.1%: taopo 98%, shopee 85%, noise 79%, unknown 61%. Validation 84.9%, weighted F1 0.85, ROC AUC 0.97 |
 
-![Pi model test accuracy by version](docs/figures/Figure%202%20pi%20model%20accuracy.png)
+<img width="1240" height="680" alt="Figure 2 pi model accuracy" src="https://github.com/user-attachments/assets/d432b59b-f33b-4072-a48f-020ca87249c4" />
+
 
 *Figure 2. Test accuracy of each Pi model version trained in Edge Impulse. The drop from v1 to v2 comes from a harder test set (noisy real detections from the gate were added), not a worse model. Adding every group member's voice brought v4 back up to 85.1% on a test set twice as large.*
 
-![Pi model accuracy per label](docs/figures/Figure%203%20pi%20model%20per%20label.png)
+<img width="1240" height="720" alt="Figure 3 pi model per label" src="https://github.com/user-attachments/assets/f0f3f825-6295-4a11-96c8-2cc35541efbb" />
+
 
 *Figure 3. Test accuracy for each label, v2 to v4. "Tao po" stays near 98%, "Shopee" improves the most (59% → 85%), and "unknown" (other talking) remains the weakest at 61%.*
 
-![Pi model v4 confusion matrix](docs/figures/Figure%204%20pi%20model%20confusion%20matrix.png)
+<img width="1240" height="720" alt="Figure 4 pi model confusion matrix" src="https://github.com/user-attachments/assets/a26a0c1f-b255-46bb-909d-89971cfd97fa" />
+
 
 *Figure 4. Confusion matrix of the Pi model v4 on the Edge Impulse test set (161 windows). "Tao po" is almost never missed. The costliest error is ordinary talk heard as "Shopee" (13%), which the PC verifier then has to block. "Uncertain" windows send no clip, so they cause no false alarm.*
 
