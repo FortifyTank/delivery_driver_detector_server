@@ -1,0 +1,19 @@
+# Audio data and recordings (too large / personal for Git)
+data/
+labeled/
+detections/
+*.wav
+detections.db
+
+# Trained model binaries (metrics.json and registry.json are kept)
+models/*/model.pt
+*.eim
+
+# Logs and Python cache
+train.log
+__pycache__/
+
+# Edge Impulse API key (never commit)
+ei_config.json
+cloud.log
+pi_models/uploaded.json

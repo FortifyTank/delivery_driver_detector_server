@@ -1,0 +1,65 @@
+{
+  "active": "v6",
+  "versions": [
+    {
+      "version": "v1",
+      "created": "2026-12-01T19:14:17",
+      "n_train": 165,
+      "n_val": 41,
+      "accuracy": 0.926829268292683,
+      "false_alarm_rate": 0.09523809523809523,
+      "keyword_miss_rate": 0.0,
+      "latency_ms": 2.03
+    },
+    {
+      "version": "v2",
+      "created": "2026-12-01T19:22:53",
+      "n_train": 171,
+      "n_val": 42,
+      "accuracy": 0.9285714285714286,
+      "false_alarm_rate": 0.09523809523809523,
+      "keyword_miss_rate": 0.0,
+      "latency_ms": 2.69
+    },
+    {
+      "version": "v3",
+      "created": "2026-12-01T19:45:28",
+      "n_train": 206,
+      "n_val": 52,
+      "accuracy": 1.0,
+      "false_alarm_rate": 0.0,
+      "keyword_miss_rate": 0.0,
+      "latency_ms": 2.04
+    },
+    {
+      "version": "v4",
+      "created": "2026-12-01T20:00:06",
+      "n_train": 244,
+      "n_val": 61,
+      "accuracy": 0.8852459016393442,
+      "false_alarm_rate": 0.15625,
+      "keyword_miss_rate": 0.0,
+      "latency_ms": 2.41
+    },
+    {
+      "version": "v5",
+      "created": "2026-12-08T14:52:00",
+      "n_train": 285,
+      "n_val": 71,
+      "accuracy": 0.9295774647887324,
+      "false_alarm_rate": 0.08571428571428572,
+      "keyword_miss_rate": 0.027777777777777776,
+      "latency_ms": 2.04
+    },
+    {
+      "version": "v6",
+      "created": "2026-12-08T16:12:46",
+      "n_train": 324,
+      "n_val": 81,
+      "accuracy": 0.9382716049382716,
+      "false_alarm_rate": 0.04878048780487805,
+      "keyword_miss_rate": 0.025,
+      "latency_ms": 2.99
+    }
+  ]
+}

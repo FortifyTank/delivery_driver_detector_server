@@ -1,0 +1,47 @@
+{
+  "active": "v3",
+  "versions": [
+    {
+      "version": "v1",
+      "created": "2026-12-01T18:45:10",
+      "uploaded_total": 206,
+      "test_samples": 37,
+      "accuracy": 0.8649,
+      "per_class": {},
+      "note": "built by hand in Edge Impulse Studio",
+      "deployed": "2026-12-08T16:04:20"
+    },
+    {
+      "version": "v2",
+      "created": "2026-12-08T15:52:19",
+      "new_clips": 150,
+      "uploaded_total": 356,
+      "test_samples": 75,
+      "accuracy": 0.6667,
+      "per_class": {
+        "noise": 0.7647,
+        "shopee": 0.5909,
+        "taopo": 0.9474,
+        "unknown": 0.3529
+      },
+      "minutes": 6.1,
+      "deployed": "2026-12-08T15:55:09"
+    },
+    {
+      "version": "v3",
+      "created": "2026-12-08T16:18:25",
+      "new_clips": 49,
+      "uploaded_total": 405,
+      "test_samples": 85,
+      "accuracy": 0.7059,
+      "per_class": {
+        "noise": 0.7273,
+        "shopee": 0.68,
+        "taopo": 0.9524,
+        "unknown": 0.4118
+      },
+      "minutes": 5.4,
+      "deployed": "2026-12-08T16:20:09"
+    }
+  ]
+}

@@ -1,0 +1,217 @@
+PROJECT CONTEXT FOR A NEW CHAT
+Delivery Driver Detector (CEMCLRN / MAC-LRN end-of-term project, 1T2627)
+Team (De La Salle University): Matthew Drew Fabregas, Paul John Placer
+(corresponding author), David Angelo Obar, Kane Joshua Ibanez, John Albert Teoxon.
+Emails: firstname_lastname@dlsu.edu.ph (e.g. paul_placer@dlsu.edu.ph).
+Last updated: 2026-12-08 (afternoon: cloud loop built, cooldown fix restored)
+
+Read this file first, then README.md (how to run and maintain the system, in the
+main project folder) and "MLSys Project Specifications.pdf" (the official
+instructions, in this docs/ folder).
+
+======================================================================
+1. THE PROJECT IN ONE PARAGRAPH
+======================================================================
+A two-tier ML system that listens at the gate of a house and notifies the
+people inside when a delivery rider or visitor calls out "Tao po!" or
+"Shopee!". Tier 1 is a Raspberry Pi 3 with a USB mic running an Edge Impulse
+keyword model. When it hears a possible keyword, it sends a 3-second clip to
+Tier 2, a Windows desktop running a Flask server, which double-checks the clip
+with a larger PyTorch model (the "verifier") and shows a Windows notification
+only if it agrees. A web dashboard lets us listen to clips, label them, retrain
+the verifier and switch between model versions.
+
+======================================================================
+2. WHAT THE SPEC REQUIRES (summary of the PDF)
+======================================================================
+- Real-world problem statement.
+- At least two environments out of Cloud, Edge, Mobile, TinyML.
+- Tier 1 on a resource-constrained device: collect data OR run a lightweight
+  model in real time. (We do both.)
+- Tier 2 on a cloud-based or edge-based server: ingest data from Tier 1, train
+  a more complex model, store and manage the trained model for deployment.
+- Git: public repo, meaningful commits, .gitignore for datasets, EVERY member
+  commits at least once, shared work marked "Co-authored-by:".
+- Deliverables: repo link; 5-7 page report in ACM conference format (problem,
+  design, implementation choices, challenges, results) with an architecture
+  diagram, environments/frameworks, design justifications, performance metrics
+  (accuracy, latency); 15-minute live demo of data flow across both tiers.
+- Focus is systems integration, not state-of-the-art accuracy.
+
+Environment question: both tiers are "Edge" (Pi = edge device, desktop = edge
+server). The instructor said OK to this setup verbally. Advice given: get it in
+writing; in the report, also mention Edge Impulse cloud is used to train the
+Pi model. The Pi is Edge, not TinyML (TinyML = microcontrollers). Do not claim
+TinyML. "Option A" is now BUILT (2026-12-08, cloud_sync.py): desktop uploads
+labeled clips to Edge Impulse via API, cloud retrains + tests + builds, new
+model.eim is downloaded and deployed to the Pi over SSH, and detector.py
+hot-reloads it (Edge -> Edge server -> Cloud -> Edge). First real run still
+needs testing on the user's PC. Edge Impulse project ID 1178952.
+
+======================================================================
+3. HARDWARE AND NETWORK
+======================================================================
+- Raspberry Pi 3 Model B, Raspberry Pi OS 64-bit (Release 6.2, March 2026),
+  username: fortifytank, IP 192.168.254.118 (can change: `hostname -I`).
+  SSH is enabled; user controls it from the desktop with
+  `ssh fortifytank@192.168.254.118`.
+- Mic: Maono AU-PM422 USB condenser mic = ALSA card 2 -> MIC = "plughw:2,0".
+- Power: generic 5V 3A adapter (XHY-168). Shows under-voltage
+  (vcgencmd get_throttled = 0x50000 / 0x50005). Advice: official Pi supply,
+  short sessions, always `sudo shutdown now` before unplugging.
+- Desktop: Windows 10, Python 3.14 (use `py`, `py -m pip`; `python` and `pip`
+  are not on PATH). IP 192.168.254.103 (can change: `ipconfig`; then update
+  DESKTOP_IP in pi/detector.py). Windows Firewall: python.exe allowed.
+- Pi project folder: ~/delivery_driver_detector (files copied there with
+  `scp pi\* fortifytank@192.168.254.118:~/delivery_driver_detector/`).
+- Also owns: 2x Arduino Uno R3 + LAFVIN starter kit (not used; Uno has 2 KB RAM,
+  too small for audio ML; the kit's sound sensor only gives loudness).
+
+======================================================================
+4. FILES (this folder = the GitHub repo, made with GitHub Desktop)
+======================================================================
+cloud_sync.py    Cloud loop for the Pi model (Edge Impulse API): upload loudest
+                 2 s of new labeled clips (split endpoint), retrain, test,
+                 build runner-linux-aarch64 float32, download, deploy over
+                 SSH (alias raspi) if accuracy >= current - 2 pts. Versions in
+                 pi_models/ (registry.json in Git). Dashboard button
+                 "Update Pi model (cloud)". Key in ei_config.json (gitignored).
+docs/            SETUP_GUIDE.md (desktop + Pi + SSH + cloud), spec PDF, this file.
+server.py        Tier 2 Flask server + dashboard (http://localhost:5000).
+                 POST /detection (label, confidence, WAV) -> verify -> notify or
+                 block; SQLite log detections.db; /label, /retrain, /activate.
+                 VERIFY_THRESHOLD = 0.5.
+verifier.py      Log-mel features (40 mels, 512 FFT, 160 hop -> 40x197 per 2 s),
+                 KeywordCNN (3 conv blocks 16/32/64, GAP, dropout 0.3, 4 classes,
+                 72,500 params), model registry, sliding-window predict over
+                 3 s clips (2 s windows every 0.25 s), loudest-window helper.
+train.py         Trains a new verifier version from data/ + labeled/. Adam 1e-3,
+                 wd 1e-4, cosine LR, 40 epochs, batch 32, class-weighted CE,
+                 augmentation (shift +-0.7 s, gain 0.5-1.5, noise mixing,
+                 SpecAugment). Hash-based fixed train/val split per filename;
+                 new version auto-activates only if it beats the active one on
+                 the SAME validation clips. Saves models/vN/model.pt +
+                 metrics.json and updates models/registry.json.
+pi/detector.py   Tier 1: arecord 16 kHz mono -> Edge Impulse model every 0.5 s
+                 on last 2 s; THRESHOLD 0.80; on detection records 1 s more and
+                 sends 3 s clip to server.
+pi/ei_runner.py  Vendored ImpulseRunner from edge_impulse_linux 1.2.2 (BSD
+                 license header kept) so the Pi needs no pyaudio/opencv.
+pi/record_samples.py  Records 2 s labeled training clips on the Pi
+                 (python3 record_samples.py taopo|shopee|unknown|noise).
+pi/model.eim     Edge Impulse model, Linux AARCH64, float32 (gitignored).
+README.md        Full how-to: setup, daily start order, labeling/retraining,
+                 updating the Edge Impulse model, settings, troubleshooting,
+                 Git rules, results log.
+.gitignore       Excludes data/, labeled/, detections/, *.wav, detections.db,
+                 models/*/model.pt, *.eim, train.log, __pycache__/.
+Not in Git (back these up to Google Drive): data/, labeled/, detections/,
+detections.db, models/*/model.pt, pi/model.eim.
+
+FIXED 2026-12-08 (desktop + Pi): cooldown fix restored. Old note:
+pi/detector.py on the desktop was the version WITHOUT the cooldown fix. The fix (COOLDOWN = 10 only after a NOTIFIED
+detection, BLOCKED_COOLDOWN = 2 after a blocked one, prints "(heard X but in
+cooldown...)") was written on Dec 1 but is missing here. Without it, a false
+trigger (e.g. typing) starts a 10 s cooldown that silently swallows a real
+"tao po". Check which version is on the Pi (`grep BLOCKED_COOLDOWN
+~/delivery_driver_detector/detector.py`) and restore the fix if needed.
+
+======================================================================
+5. LABELS AND DATA
+======================================================================
+Labels: taopo, shopee, unknown (talking without keywords, incl. "tao"/"po"
+alone and near-misses like "hatdog", "tapos", "taho", "ano po"), noise (no
+speech: fan, typing, tapping, dogs, traffic).
+Labeling rule: any clip containing "tao po" (e.g. "may tao po?") -> taopo;
+containing "Shopee" -> shopee.
+Shopee data guidance given to the team: KEEP existing variant clips ("Shopee
+po", "Shopee delivery"); new recordings about 70% plain "Shopee" + 30%
+variants. Never relabel variant clips as unknown.
+As of 2026-12-01: data/ = 206 clips (~50 per label, mostly one voice);
+labeled/ = 116 dashboard labels (taopo 27, shopee 22, unknown 50, noise 17);
+detections/ = 117 clips. Group members were assigned to record more voices
+(150+ per label goal), typing/tapping noise, near-miss unknown words.
+
+======================================================================
+6. RESULTS SO FAR (for the report)
+======================================================================
+Edge Impulse v1 (Pi model): 86.49% test accuracy (169 train / 37 test).
+  Per class: taopo 100%, shopee 90%, noise 90%, unknown 50% (unknown confused
+  with shopee 33%, noise 16.7%). Edge Impulse estimate on Pi 4: ~9 ms.
+  Measured on Pi 3: 33-74 ms per classification. Problem: "shopee" too
+  sensitive (typing/tapping -> shopee 1.00; "hatdog" -> taopo 0.83).
+Verifier versions (models/registry.json; v4 active, activated manually):
+  v1 92.7% acc, 9.5% false alarms, 0% missed, 165/41 clips, 2.03 ms
+  v2 92.9%, 9.5%, 0%, 171/42, 2.69 ms
+  v3 100%, 0%, 0%, 206/52, 2.04 ms
+  v4 88.5%, 15.6%, 0%, 244/61, 2.41 ms
+  NOTE: v1-v4 used changing random validation splits, so they are NOT directly
+  comparable. From v5 on, versions are compared on the same clips.
+Data transfer argument: streaming 16 kHz 16-bit = 32 KB/s ~ 2.8 GB/day vs
+  ~96 KB per 3 s detection clip.
+Not measured yet: end-to-end latency (detection -> notification); fraction of
+  correct notifications with edge model alone vs with verifier (computable
+  from detections.db labels).
+
+======================================================================
+7. DESIGN HISTORY AND WHY (useful for "challenges" section)
+======================================================================
+- Uno R3 too small; kit sound sensor loudness-only; Pi has no mic input -> USB mic.
+- Step 1 Pi->desktop HTTP notification; step 2 loudness trigger (fired on any
+  loud sound) -> showed need for ML.
+- 1 s clips cut off drawn-out "tao poooo" -> 2 s clips (Edge Impulse window
+  2000 ms; default 1000 ms would cut it).
+- Edge model false positives -> added server verifier (cascade).
+- Verifier rejected real keywords because clips sent at first trigger held half
+  the word -> Pi records 1 s more and sends 3 s; verifier slides 2 s windows.
+- "2 checks in a row" rule blocked real tao po -> CONSECUTIVE = 1.
+- Cooldown after false triggers swallowed real keywords -> cooldown only after
+  notified (see KNOWN ISSUE above).
+- Random validation split changed as data grew -> hash-based fixed split.
+- Edge Impulse deployment: chose float32 over int8 (same ~9 ms, tested accuracy).
+
+======================================================================
+8. THE REPORT (Google Doc)
+======================================================================
+"CEMCLRN PAPER": https://docs.google.com/document/d/13aMVRSXSZ1LqbBSPfFP1VaTIaPOJfyj89-thbtyKDDk/edit
+- Tab 1 (t.0): full outline made by Claude: title, Abstract, Introduction,
+  Related Work, System Architecture, Environments and Frameworks, Design
+  Decisions, Implementation (Data collection, Edge model, Server verifier,
+  Feedback loop), Results, Challenges and Solutions, Conclusion and Future
+  Work, References (Warden 2018 Speech Commands; Sainath & Parada 2015;
+  Zhang et al. 2017 Hello Edge; Park et al. 2019 SpecAugment; Hymel et al.
+  2022 Edge Impulse) - citations still need verifying. [brackets] = to fill in.
+- Tab 2 (t.l36wiempdzxl): the user's own draft in an I./A. numbered list:
+  I Abstract, II Introduction, III System Architecture, IV Environments and
+  Frameworks, V Design Decisions, VI Current Results and Challenges.
+  Written in the user's casual "we" style, intentionally short.
+- Final paper must be ACM conference format (Overleaf "ACM Conference
+  Proceedings", sigconf), 5-7 pages. Related Work is optional (not in spec).
+  Don't type section numbers; the template numbers them.
+
+======================================================================
+9. OPEN TO-DO LIST
+======================================================================
+[x] Restore the cooldown fix in pi/detector.py (desktop + Pi), see section 4.
+[ ] Every group member commits at least once to the GitHub repo.
+[ ] Group: more voices for all labels, retrain Edge Impulse (v2), deploy new
+    model.eim to the Pi, record results.
+[ ] Keep labeling dashboard detections, retrain verifier every 30-50 labels.
+[ ] Measure end-to-end latency; compute notification precision edge vs cascade.
+[ ] Finish the report (ACM format) and prepare the 15-minute demo.
+[ ] Back up data/, labeled/, models/, detections.db to Google Drive.
+[ ] Optional: auto-start detector on Pi boot (systemd).
+[ ] First real run of the cloud loop (docs/SETUP_GUIDE.md Part 8); record results.
+[ ] verifier.py on the desktop has NO sliding-window predict / loudest-window
+    helper (read_wav keeps only the first 2 s of the 3 s clip). Check if this
+    was lost like the cooldown fix; restore if needed.
+
+======================================================================
+10. HOW TO HELP THIS USER
+======================================================================
+- Beginner with Raspberry Pi and Linux: give short, numbered, copy-paste steps,
+  say which window each command goes in (desktop Command Prompt vs Pi SSH),
+  and what output to expect. They send screenshots when stuck.
+- Prefers short answers; for the paper, write in their casual style and don't
+  over-detail.
+- Never put the Pi password in files or the repo.
