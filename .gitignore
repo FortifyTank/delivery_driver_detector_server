@@ -17,3 +17,4 @@ __pycache__/
 ei_config.json
 cloud.log
 pi_models/uploaded.json
+data_ei/

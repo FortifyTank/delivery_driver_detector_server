@@ -3,6 +3,11 @@
 Uses clips from:
   data/<label>/*.wav      clips recorded on the Pi with record_samples.py
   labeled/<label>/*.wav   detections you marked on the dashboard
+  data_ei/<label>/*.wav   clips added in Edge Impulse Studio (download with: py import_ei.py)
+
+Validation clips are chosen by file name, so a clip always stays on the same side
+(train or validation) when new data is added. A new version becomes active only if
+it scores at least as well as the active version ON THE SAME validation clips.
 
 Run:  py train.py            (new version becomes active only if it is at least as accurate)
       py train.py --force    (always make the new version active)
@@ -13,6 +18,7 @@ import json
 import os
 import random
 import time
+import zlib
 from datetime import datetime
 
 import numpy as np
@@ -22,7 +28,7 @@ import torch.nn as nn
 from verifier import (CLIP_SAMPLES, HERE, KEYWORDS, LABELS, MODELS_DIR, KeywordCNN,
                       load_registry, log_mel, read_wav, save_registry)
 
-DATA_DIRS = [os.path.join(HERE, "data"), os.path.join(HERE, "labeled")]
+DATA_DIRS = [os.path.join(HERE, "data"), os.path.join(HERE, "labeled"), os.path.join(HERE, "data_ei")]
 SEED = 42
 VAL_FRACTION = 0.2
 
@@ -36,15 +42,16 @@ def collect_clips():
     return clips
 
 
+def is_validation(path):
+    """Fixed split: decided by the clip's name (without the label prefix), so it never
+    changes when data is added or a clip is relabeled. About 20% go to validation."""
+    key = os.path.splitext(os.path.basename(path))[0].split(".", 1)[-1]
+    return zlib.crc32(key.encode("utf-8")) % 100 < VAL_FRACTION * 100
+
+
 def stratified_split(clips):
-    rng = random.Random(SEED)
-    train, val = [], []
-    for c in range(len(LABELS)):
-        items = [x for x in clips if x[1] == c]
-        rng.shuffle(items)
-        n_val = max(1, round(len(items) * VAL_FRACTION)) if len(items) > 1 else 0
-        val += items[:n_val]
-        train += items[n_val:]
+    train = [x for x in clips if not is_validation(x[0])]
+    val = [x for x in clips if is_validation(x[0])]
     return train, val
 
 
@@ -188,8 +195,17 @@ def main():
     with open(os.path.join(out_dir, "metrics.json"), "w") as f:
         json.dump(info, f, indent=2)
 
+    # Compare with the active version on the SAME validation clips (not its old stored score).
     active = next((v for v in reg["versions"] if v["version"] == reg["active"]), None)
-    activate = args.force or active is None or metrics["accuracy"] >= active["accuracy"]
+    active_acc = None
+    if active is not None:
+        old_path = os.path.join(MODELS_DIR, active["version"], "model.pt")
+        if os.path.exists(old_path):
+            old = KeywordCNN()
+            old.load_state_dict(torch.load(old_path, map_location="cpu"))
+            active_acc = evaluate(old, val_w, val_y)["accuracy"]
+            print(f"Active {active['version']} on the same validation clips: {active_acc:.1%}")
+    activate = args.force or active_acc is None or metrics["accuracy"] >= active_acc
     reg["versions"].append({k: info[k] for k in
                             ("version", "created", "n_train", "n_val", "accuracy",
                              "false_alarm_rate", "keyword_miss_rate", "latency_ms")})

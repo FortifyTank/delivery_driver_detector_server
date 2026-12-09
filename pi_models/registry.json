@@ -1,5 +1,5 @@
 {
-  "active": "v3",
+  "active": "v4",
   "versions": [
     {
       "version": "v1",
@@ -42,6 +42,22 @@
       },
       "minutes": 5.4,
       "deployed": "2026-12-08T16:20:09"
+    },
+    {
+      "version": "v4",
+      "created": "2026-12-09T12:03:29",
+      "new_clips": 12,
+      "uploaded_total": 417,
+      "test_samples": 161,
+      "accuracy": 0.8509,
+      "per_class": {
+        "noise": 0.7917,
+        "shopee": 0.85,
+        "taopo": 0.9815,
+        "unknown": 0.6087
+      },
+      "minutes": 4.6,
+      "deployed": "2026-12-09T12:03:50"
     }
   ]
 }

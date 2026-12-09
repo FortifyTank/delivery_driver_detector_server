@@ -1,0 +1,52 @@
+{
+  "version": "v7",
+  "created": "2026-12-09T12:26:23",
+  "n_train": 632,
+  "n_val": 151,
+  "clips_per_label": {
+    "noise": 116,
+    "shopee": 262,
+    "taopo": 266,
+    "unknown": 139
+  },
+  "epochs": 40,
+  "best_epoch": 36,
+  "parameters": 72500,
+  "train_seconds": 200.5,
+  "latency_ms": 2.23,
+  "accuracy": 0.9205298013245033,
+  "false_alarm_rate": 0.022727272727272728,
+  "keyword_miss_rate": 0.04672897196261682,
+  "per_class_recall": {
+    "noise": 0.9444444444444444,
+    "shopee": 0.8958333333333334,
+    "taopo": 0.9322033898305084,
+    "unknown": 0.9230769230769231
+  },
+  "confusion_matrix": [
+    [
+      17,
+      0,
+      0,
+      1
+    ],
+    [
+      1,
+      43,
+      2,
+      2
+    ],
+    [
+      0,
+      2,
+      55,
+      2
+    ],
+    [
+      1,
+      1,
+      0,
+      24
+    ]
+  ]
+}
