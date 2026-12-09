@@ -1,5 +1,9 @@
 {
+<<<<<<< HEAD
   "active": "v7",
+=======
+  "active": "v6",
+>>>>>>> verifier-fail-open-and-fixed-test-set
   "versions": [
     {
       "version": "v1",
@@ -60,6 +64,7 @@
       "false_alarm_rate": 0.04878048780487805,
       "keyword_miss_rate": 0.025,
       "latency_ms": 2.99
+<<<<<<< HEAD
     },
     {
       "version": "v7",
@@ -70,6 +75,8 @@
       "false_alarm_rate": 0.022727272727272728,
       "keyword_miss_rate": 0.04672897196261682,
       "latency_ms": 2.23
+=======
+>>>>>>> verifier-fail-open-and-fixed-test-set
     }
   ]
 }

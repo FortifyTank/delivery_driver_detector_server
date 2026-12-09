@@ -44,6 +44,7 @@ CEMCLRN / MAC-LRN end-of-term project: multi-tier ML system (**Edge** device + *
 | Trained in | Edge Impulse cloud (MFCC + neural network) | `train.py` on the PC (log-mel + 2D CNN, PyTorch) |
 | How it changes | Dashboard **Update Pi model (cloud)** (`cloud_sync.py`) | Dashboard **Retrain now** (uses your labels) |
 | Versions kept in | `pi_models/` (v1, v2, …; ON PI marks the one in use) | `models/` (v1, v2, …; ACTIVE marks the one in use) |
+<<<<<<< HEAD
 | Current version | **v4**: 85.1% test accuracy (161 windows) | **v7**: 92.1% validation accuracy (151 clips) |
 
 **Labels:** `taopo`, `shopee`, `unknown` (other talking), `noise` (no talking).
@@ -79,6 +80,11 @@ Both sort a 2-second sound into the 4 labels in two steps: turn the audio into a
 | Results (v7) | 92.1% accuracy, 2.3% false alarms, 4.7% missed keywords, 2.2 ms per clip (v6 scored 79.5% on the same validation clips) |
 | Decision | notify only if the verifier gives the Pi's keyword ≥ 0.5 |
 
+=======
+
+**Labels:** `taopo`, `shopee`, `unknown` (other talking), `noise` (no talking).
+
+>>>>>>> verifier-fail-open-and-fixed-test-set
 ---
 
 ## Folder structure
@@ -86,9 +92,15 @@ Both sort a 2-second sound into the 4 labels in two steps: turn the audio into a
 ```
 delivery_driver_detector_server/        ← this repo (runs on the desktop PC)
 ├── server.py           Tier 2 server + dashboard
+<<<<<<< HEAD
 ├── verifier.py         verifier model: features, CNN, version registry
 ├── train.py            trains a new verifier version
 ├── import_ei.py        downloads clips added in Edge Impulse Studio into data_ei/ (skips clips the PC already has)
+=======
+├── verifier.py         verifier model: features, CNN, version registry (fails open if no model.pt)
+├── audio_utils.py      shared 2 s "loudest window" crop (verifier, training, cloud upload)
+├── train.py            trains a new verifier version; evaluates on a fixed test set (models/split.json)
+>>>>>>> verifier-fail-open-and-fixed-test-set
 ├── cloud_sync.py       cloud loop: upload clips → retrain in Edge Impulse → deploy model.eim to the Pi
 ├── ei_config.json      Edge Impulse project ID + API key (you create it; NOT in Git)
 ├── pi_models/          Pi model versions (vN/model.eim not in Git; registry.json in Git)
@@ -104,10 +116,17 @@ delivery_driver_detector_server/        ← this repo (runs on the desktop PC)
 │   (created while running — NOT in Git)
 ├── data/<label>/       clips recorded on the Pi (training data)
 ├── labeled/<label>/    clips labeled on the dashboard (training data)
+<<<<<<< HEAD
 ├── data_ei/<label>/    clips imported from Edge Impulse with import_ei.py (training data)
 ├── detections/         every clip the Pi sent
 ├── detections.db       dashboard history
 └── models/vN/          verifier versions (model.pt + metrics.json), registry.json
+=======
+├── detections/         every clip the Pi sent
+├── detections.db       dashboard history
+└── models/vN/          verifier versions (model.pt + metrics.json), registry.json
+    models/split.json   which clips are train / val / test (keep it in Git so versions stay comparable)
+>>>>>>> verifier-fail-open-and-fixed-test-set
 ```
 
 ---
@@ -200,6 +219,7 @@ New model.eim found - reloaded it                  ← a new Pi model arrived fr
    - contains "Shopee" → `shopee`
    - talking without either keyword (including "tao" or "po" alone, "hatdog") → `unknown`
    - no talking (typing, tapping, fan, dog, motorcycle) → `noise`
+<<<<<<< HEAD
 2. If group members recorded clips directly in Edge Impulse Studio, first bring them to the PC:
    ```
    py import_ei.py --dry-run
@@ -208,6 +228,11 @@ New model.eim found - reloaded it                  ← a new Pi model arrived fr
 3. After about **30–50 new labels**, click **Retrain now** (takes a few minutes).
 4. The new version becomes **ACTIVE** automatically if it does at least as well as the current one **on the same validation clips**. Otherwise it is saved and you can click **Activate** yourself.
 5. Nothing needs restarting — the server switches to the new version by itself.
+=======
+2. After about **30–50 new labels**, click **Retrain now** (takes a few minutes).
+3. The new version becomes **ACTIVE** automatically if it does at least as well as the current one **on the same test clips**. Otherwise it is saved and you can click **Activate** yourself.
+4. Nothing needs restarting — the server switches to the new version by itself.
+>>>>>>> verifier-fail-open-and-fixed-test-set
 
 Tips: keep the labels balanced (record some keywords too, not only `unknown`), and screenshot the versions table for the report.
 
@@ -298,6 +323,7 @@ After editing `detector.py` on the desktop, copy it to the Pi again and restart 
 |---|---|---|---|---|---|
 | 2026-12-01 | Edge Impulse v1 | 206 clips, 1 voice | 86.5% (test) | `unknown` only 50% correct | typing detected as shopee |
 | 2026-12-01 | Verifier v1–v4 | data + 116 dashboard labels | 88.5–100% (val) | 0–15.6% | 3-s clips fixed cut-off words; random val splits, not comparable |
+<<<<<<< HEAD
 | 2026-12-08 | Verifier v5 | 285 / 71 clips | 93.0% (val) | 8.6% | random val split |
 | 2026-12-08 | Verifier v6 | 324 / 81 clips | 93.8% (val) | 4.9% | missed keywords 2.5%, 3.0 ms per clip |
 | 2026-12-08 | Edge Impulse v2 (cloud) | 356 clips, +150 real detections | 66.7% (test, 75 windows) | – | test set now includes noisy real clips; not comparable with v1 |
@@ -305,3 +331,10 @@ After editing `detector.py` on the desktop, copy it to the Pi again and restart 
 | 2026-12-09 | Edge Impulse v4 (cloud) | 753 recordings (592 / 161), group members' Studio recordings added | 85.1% (test, 161 windows) | – | taopo 98%, shopee 85%, noise 79%, unknown 61%; ON PI |
 | 2026-12-09 | Verifier v7 | 632 / 151 clips, incl. 346 from Edge Impulse (`import_ei.py`) | 92.1% (val) | 2.3% | missed keywords 4.7%, 2.2 ms per clip; first version with the fixed val split (v6: 79.5% on the same clips); ACTIVE |
 | 2026-12-01 → 09 | Live operation | 277 detections (276 labeled) | 79% of notifications correct | verifier blocked 84% of false triggers | edge model alone: 51% correct; 57 of 142 real keywords blocked (40%) |
+=======
+| 2026-12-08 | Verifier v5 | 285 / 71 clips | 93.0% (val) | 8.6% | fixed val split from here on |
+| 2026-12-08 | Verifier v6 | 324 / 81 clips | 93.8% (val) | 4.9% | missed keywords 2.5%, 3.0 ms per clip |
+| 2026-12-08 | Edge Impulse v2 (cloud) | 356 clips, +150 real detections | 66.7% (test, 75 windows) | – | test set now includes noisy real clips; not comparable with v1 |
+| 2026-12-08 | Edge Impulse v3 (cloud) | 405 clips | 70.6% (test, 85 windows) | – | taopo 95%, shopee 68%, unknown 41%, noise 73%; ON PI |
+| 2026-12-01 → 08 | Live operation | 211 detections (210 labeled) | 79% of notifications correct | verifier blocked 83% of false triggers | edge model alone: 49% correct; 36 real keywords blocked |
+>>>>>>> verifier-fail-open-and-fixed-test-set

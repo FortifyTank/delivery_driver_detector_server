@@ -16,7 +16,11 @@ from datetime import datetime
 from flask import Flask, jsonify, redirect, render_template_string, request, send_from_directory
 from plyer import notification
 
+<<<<<<< HEAD
 from verifier import HERE, KEYWORDS, LABELS, Verifier, load_registry, read_wav, save_registry
+=======
+from verifier import HERE, LABELS, Verifier, load_registry, read_wav, save_registry
+>>>>>>> verifier-fail-open-and-fixed-test-set
 
 try:   # cloud loop for the Pi model (needs `py -m pip install requests`)
     import cloud_sync
@@ -90,8 +94,18 @@ def detection():
     clip_path = os.path.join(CLIPS_DIR, clip_name)
     request.files["audio"].save(clip_path)
 
+<<<<<<< HEAD
     with verifier_lock:
         probs = verifier.predict(read_wav(clip_path))
+=======
+    try:
+        wave_data = read_wav(clip_path)
+    except Exception as e:      # unreadable clip: don't fail the Pi's request
+        print(f"(could not read {clip_name}: {e})")
+        wave_data = None
+    with verifier_lock:
+        probs = verifier.predict(wave_data) if wave_data is not None else None
+>>>>>>> verifier-fail-open-and-fixed-test-set
         version = verifier.version
 
     if probs is None:
@@ -338,10 +352,17 @@ PAGE = """<!doctype html>
  <span class="muted">Trains a new version from data/ (Pi recordings) + labeled/ (dashboard labels).</span></p>
 <pre id="log" style="display:{{ 'block' if training else 'none' }}"></pre>
 <table>
+<<<<<<< HEAD
 <tr><th>Version</th><th>Created</th><th>Train / val clips</th><th>Accuracy</th><th>False alarms</th><th>Missed keywords</th><th>Latency</th><th></th></tr>
 {% for v in versions %}
 <tr>
  <td>{{ v.version }}</td><td>{{ v.created.replace("T"," ") }}</td><td>{{ v.n_train }} / {{ v.n_val }}</td>
+=======
+<tr><th>Version</th><th>Created</th><th>Train / val / test clips</th><th>Accuracy</th><th>False alarms</th><th>Missed keywords</th><th>Latency</th><th></th></tr>
+{% for v in versions %}
+<tr>
+ <td>{{ v.version }}</td><td>{{ v.created.replace("T"," ") }}</td><td>{{ v.n_train }} / {{ v.n_val }} / {{ v.n_test if v.n_test is defined else "old" }}</td>
+>>>>>>> verifier-fail-open-and-fixed-test-set
  <td>{{ "%.1f"|format(v.accuracy*100) }}%</td>
  <td>{{ "%.1f"|format(v.false_alarm_rate*100) }}%</td>
  <td>{{ "%.1f"|format(v.keyword_miss_rate*100) }}%</td>

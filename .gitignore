@@ -17,4 +17,7 @@ __pycache__/
 ei_config.json
 cloud.log
 pi_models/uploaded.json
+<<<<<<< HEAD
 data_ei/
+=======
+>>>>>>> verifier-fail-open-and-fixed-test-set

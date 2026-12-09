@@ -1,5 +1,9 @@
 {
+<<<<<<< HEAD
   "active": "v4",
+=======
+  "active": "v3",
+>>>>>>> verifier-fail-open-and-fixed-test-set
   "versions": [
     {
       "version": "v1",
@@ -42,6 +46,7 @@
       },
       "minutes": 5.4,
       "deployed": "2026-12-08T16:20:09"
+<<<<<<< HEAD
     },
     {
       "version": "v4",
@@ -58,6 +63,8 @@
       },
       "minutes": 4.6,
       "deployed": "2026-12-09T12:03:50"
+=======
+>>>>>>> verifier-fail-open-and-fixed-test-set
     }
   ]
 }

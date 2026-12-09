@@ -41,6 +41,11 @@ from datetime import datetime
 import numpy as np
 import requests
 
+<<<<<<< HEAD
+=======
+from audio_utils import loudest_window
+
+>>>>>>> verifier-fail-open-and-fixed-test-set
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(HERE, "ei_config.json")
 PI_MODELS = os.path.join(HERE, "pi_models")
@@ -159,10 +164,14 @@ def loudest_2s_wav(path):
         x = x.reshape(-1, ch).mean(axis=1).astype(np.int16)
     if rate != RATE:
         raise ValueError(f"{path}: {rate} Hz, expected {RATE}")
+<<<<<<< HEAD
     if len(x) > WINDOW:
         energy = np.convolve(x.astype(np.float32) ** 2, np.ones(WINDOW, np.float32), "valid")
         start = int(np.argmax(energy[::RATE // 20])) * (RATE // 20)   # search in 50 ms steps
         x = x[start:start + WINDOW]
+=======
+    x = loudest_window(x, WINDOW)   # same crop the verifier uses (audio_utils.py)
+>>>>>>> verifier-fail-open-and-fixed-test-set
     out = io.BytesIO()
     with wave.open(out, "wb") as w:
         w.setnchannels(1)
