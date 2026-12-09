@@ -1,0 +1,628 @@
+%%
+%% Based on the ACM `sigconf.tex' sample (acmart class).
+%% Renamed from sigconf.tex as the sample's notice requires.
+%%
+%% Commands for TeXCount
+%TC:macro \cite [option:text,text]
+%TC:macro \citep [option:text,text]
+%TC:macro \citet [option:text,text]
+%TC:envir table 0 1
+%TC:envir table* 0 1
+%TC:envir tabular [ignore] word
+%TC:envir displaymath 0 word
+%TC:envir math 0 word
+%TC:envir comment 0 0
+%%
+%% The references are written into references.bib automatically when you
+%% compile, so you do not need to upload a separate .bib file.
+\begin{filecontents*}[overwrite]{references.bib}
+@misc{warden2018speech,
+  author        = {Pete Warden},
+  title         = {Speech Commands: A Dataset for Limited-Vocabulary Speech Recognition},
+  year          = {2018},
+  eprint        = {1804.03209},
+  archivePrefix = {arXiv},
+  howpublished  = {arXiv:1804.03209}
+}
+
+@inproceedings{sainath2015cnn,
+  author    = {Tara N. Sainath and Carolina Parada},
+  title     = {Convolutional Neural Networks for Small-footprint Keyword Spotting},
+  booktitle = {Proc. Interspeech 2015},
+  year      = {2015}
+}
+
+@misc{zhang2017helloedge,
+  author        = {Yundong Zhang and Naveen Suda and Liangzhen Lai and Vikas Chandra},
+  title         = {Hello Edge: Keyword Spotting on Microcontrollers},
+  year          = {2017},
+  eprint        = {1711.07128},
+  archivePrefix = {arXiv},
+  howpublished  = {arXiv:1711.07128}
+}
+
+@inproceedings{park2019specaugment,
+  author    = {Daniel S. Park and William Chan and Yu Zhang and Chung-Cheng Chiu and Barret Zoph and Ekin D. Cubuk and Quoc V. Le},
+  title     = {SpecAugment: A Simple Data Augmentation Method for Automatic Speech Recognition},
+  booktitle = {Proc. Interspeech 2019},
+  year      = {2019}
+}
+
+@misc{hymel2022edgeimpulse,
+  author        = {Shawn Hymel and others},
+  title         = {Edge Impulse: An MLOps Platform for Tiny Machine Learning},
+  year          = {2022},
+  eprint        = {2212.03332},
+  archivePrefix = {arXiv},
+  howpublished  = {arXiv:2212.03332}
+}
+\end{filecontents*}
+
+\documentclass[sigconf,nonacm]{acmart}
+%% Keeps every figure and table inside its own section.
+% \usepackage[section]{placeins}
+%%
+%% \BibTeX command to typeset BibTeX logo in the docs
+\AtBeginDocument{%
+  \providecommand\BibTeX{{%
+    Bib\TeX}}}
+
+%% Red notes for things that are still missing. Search for \todo to find
+%% them all; delete each one once it is done.
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+
+%% Placeholder box for a figure that has not been added yet.
+\newcommand{\figplaceholder}[1]{%
+  \fbox{\parbox[c][3.5cm][c]{0.9\linewidth}{\centering\textcolor{red}{#1}}}}
+
+\setcopyright{none}
+%% Rights management information. These are still the SAMPLE values from
+%% the template; replace them (or use \setcopyright{none}) as your
+%% instructor requires.
+% \setcopyright{acmlicensed}
+% \copyrightyear{2018}
+% \acmYear{2018}
+% \acmDOI{XXXXXXX.XXXXXXX}
+% \acmConference[Conference acronym 'XX]{Make sure to enter the correct
+%   conference title from your rights confirmation email}{June 03--05,
+%   2018}{Woodstock, NY}
+% \acmISBN{978-1-4503-XXXX-X/2018/06}
+
+\settopmatter{printacmref=false}
+
+\begin{document}
+
+\title[Delivery Driver Detector]{Delivery Driver Detector: A Multi-Tier
+  Keyword Spotting System for Doorstep Delivery Alerts}
+
+\author{Matthew Drew Fabregas}
+\affiliation{
+ \institution{De La Salle University}
+ \country{Philippines}}
+\email{matthew\textunderscore fabregas@dlsu.edu.ph}
+
+\author{Paul John Placer}
+\correspondingauthor
+\affiliation{
+ \institution{De La Salle University}
+ \country{Philippines}}
+\email{paul\textunderscore placer@dlsu.edu.ph}
+
+\author{David Angelo Obar}
+\affiliation{
+ \institution{De La Salle University}
+ \country{Philippines}}
+\email{david\textunderscore obar@dlsu.edu.ph}
+
+\author{Kane Joshua Ibanez}
+\affiliation{
+ \institution{De La Salle University}
+ \country{Philippines}}
+\email{kane\textunderscore ibanez@dlsu.edu.ph}
+
+\author{John Albert Teoxon}
+\affiliation{
+ \institution{De La Salle University}
+ \country{Philippines}}
+\email{john\textunderscore teoxon@dlsu.edu.ph}
+
+\renewcommand{\shortauthors}{Fabregas et al.}
+
+\begin{abstract}
+  Delivery riders and visitors in the Philippines usually call out ``Tao
+  po!'' or ``Shopee!'' at the gate instead of ringing a doorbell, and
+  people inside the house often do not hear them. We built a multi-tier
+  machine learning system that listens at the gate and notifies the
+  people inside. A Raspberry Pi~3 with a USB microphone runs a small Edge
+  Impulse keyword model on live audio and sends a 3-second clip to a
+  desktop server only when it hears a possible keyword. The server checks
+  the clip with a larger PyTorch model before showing a notification,
+  logs every detection, and lets us label clips and retrain new model
+  versions from a web dashboard. Labeled clips are also uploaded to the
+  Edge Impulse cloud, which retrains the Pi model, and the new model is
+  deployed back to the Pi automatically. The server verifier reached
+  93.8\% validation accuracy with a 4.9\% false-alarm rate, and checks a
+  clip in about 3~ms. On 210 real detections, the second check raised the
+  share of correct notifications from 49\% (edge model alone) to 79\%.
+  Each detection sends about 96~KB, compared with about 2.8~GB per day
+  for continuous streaming.
+\end{abstract}
+
+%%
+%% CCS concepts suggested in the draft. Confirm them (and regenerate this
+%% block if needed) with the tool at http://dl.acm.org/ccs.cfm.
+%%
+\begin{CCSXML}
+<ccs2012>
+ <concept>
+  <concept_id>10010520.10010553.10010562</concept_id>
+  <concept_desc>Computer systems organization~Embedded systems</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10010147.10010257</concept_id>
+  <concept_desc>Computing methodologies~Machine learning</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10003120.10003138</concept_id>
+  <concept_desc>Human-centered computing~Ubiquitous and mobile computing</concept_desc>
+  <concept_significance>300</concept_significance>
+ </concept>
+</ccs2012>
+\end{CCSXML}
+
+\ccsdesc[500]{Computer systems organization~Embedded systems}
+\ccsdesc[500]{Computing methodologies~Machine learning}
+\ccsdesc[300]{Human-centered computing~Ubiquitous and mobile computing}
+
+\keywords{keyword spotting, edge computing, Raspberry Pi, cascade
+  classification, model versioning, Edge Impulse}
+
+\maketitle
+
+%% ------------------------------------------------------------------
+\section{Introduction}
+
+Online shopping deliveries are a daily part of many Philippine
+households. Riders usually call out at the gate instead of ringing a
+doorbell, since doorbells are uncommon. Elderly family members, people
+working in a back room, or anyone wearing headphones can easily miss the
+call, and a missed call can mean a failed delivery and another day of
+waiting.
+
+
+\paragraph{Problem statement.}
+We want to detect, in real time, when someone at the gate calls a
+delivery or visitor phrase (``Tao po'' or ``Shopee''), and notify a
+person indoors. The system should run on low-cost hardware, avoid
+streaming household audio off the device, and get better over time from
+real recordings.
+
+A simple rule does not work for this. Our first prototype used a fixed
+loudness threshold and fired on any loud sound, including shouting,
+clapping and passing motorcycles. The phrases also vary by speaker,
+distance, loudness and background noise, so we treated it as a keyword
+spotting problem and used machine learning.
+
+Our contributions are:
+\begin{itemize}
+  \item a cascade of a fast always-on edge model and a larger server
+    verifier that blocks most false alarms before they reach the user;
+  \item a labeling and retraining loop with versioned models for both
+    tiers, including a cloud loop that retrains the edge model in Edge
+    Impulse and deploys it back to the device;
+  \item an evaluation on real recordings and live detections, covering
+    accuracy, false alarms, latency and data transfer.
+\end{itemize}
+
+%% ------------------------------------------------------------------
+\section{Related Work}
+
+Keyword spotting on small devices is a well-studied problem. The Speech
+Commands dataset by Warden~\cite{warden2018speech} is the standard
+benchmark for small-vocabulary keyword spotting. Sainath and
+Parada~\cite{sainath2015cnn} showed that convolutional neural networks
+work well for small-footprint keyword spotting, and Zhang et
+al.~\cite{zhang2017helloedge} compared network types for keyword spotting
+on microcontrollers under tight memory limits. Edge
+Impulse~\cite{hymel2022edgeimpulse} is a platform for collecting data,
+training and deploying small models to embedded devices, which we use for
+our edge model. For training our verifier we use SpecAugment-style
+masking~\cite{park2019specaugment}. Commercial voice assistants use a
+similar two-stage idea, with a small on-device wake-word model followed
+by a larger verification model. Our system applies the same cascade to a
+local server instead of a company cloud, for a task and phrases that
+existing datasets do not cover.
+
+%% ------------------------------------------------------------------
+\section{System Architecture}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{images/architechtural-diagram.png}
+  \caption{System architecture. The Pi sends a clip only when it hears a
+    possible keyword; the server verifies it and notifies the user;
+    labeled clips retrain the server verifier locally and the Pi model in
+    the Edge Impulse cloud.}
+  \Description{Diagram of the Raspberry Pi edge device, the desktop
+    server, and the Edge Impulse cloud, with the HTTP link, the
+    notification, the dashboard and the two retraining loops.}
+  \label{fig:architecture}
+\end{figure}
+
+The system has three parts (Figure~\ref{fig:architecture}). Tier~1 is a
+Raspberry Pi~3 Model~B with a Maono AU-PM422 USB microphone placed near
+the gate. It records 16~kHz mono audio and runs the Edge Impulse model on
+the last 2 seconds of audio every 0.5 seconds. When the top label is a
+keyword with at least 80\% confidence, the Pi records 1 more second, so
+that a drawn-out ``tao poooo'' is not cut off, and sends the 3-second
+clip to the server.
+
+Tier~2 is a Windows desktop on the same home network, running a Flask
+server. For every clip it receives, the server runs a larger CNN (the
+verifier). If the verifier agrees with the edge model, the server shows a
+desktop notification; if not, the detection is marked as blocked and no
+notification appears. Every clip is saved and logged in a SQLite database
+either way, so it can be labeled later.
+
+The third part is the Edge Impulse cloud, which trains the Pi model. From
+the dashboard we can (a) retrain the server verifier locally on all
+labeled clips, and (b) send new labeled clips to Edge Impulse, retrain
+the Pi model there, and deploy the new model to the Pi over SSH. The Pi
+picks up the new model without restarting.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{images/pi-with-mic.png}
+  \caption{Tier 1 hardware: Raspberry Pi 3 Model B with the Maono
+    AU-PM422 USB microphone.}
+  \Description{Photo of a Raspberry Pi 3 Model B connected to a Maono
+    AU-PM422 USB microphone.}
+  \label{fig:hardware}
+\end{figure}
+
+The Pi and the server talk over HTTP on the local Wi-Fi. The Pi posts the
+edge label, its confidence and the WAV clip to \texttt{/detection}, and
+the server answers with its decision. The dashboard
+(Figure~\ref{fig:dashboard}) uses \texttt{/label} to save a label,
+\texttt{/retrain} to train a new verifier, \texttt{/activate} to switch
+verifier versions, and \texttt{/cloud\_sync} and \texttt{/pi\_deploy} for
+the Pi model.
+
+\begin{figure}[htbp]
+  \centering
+    \includegraphics[width=\linewidth]{images/dashboard.png}
+  \caption{The dashboard: detections with audio and labels, verifier
+    versions, and Pi model versions.}
+  \Description{Screenshot of the web dashboard listing detections with
+    audio players and labels, and tables of verifier and Pi model
+    versions.}
+  \label{fig:dashboard}
+\end{figure}
+
+%% ------------------------------------------------------------------
+\section{Environments and Frameworks}
+
+Table~\ref{tab:environments} lists the environments. The Pi and the
+desktop are both edge devices (an edge device and an edge server), and
+Edge Impulse is the cloud environment used to train and build the Pi
+model.
+
+\begin{table}[htbp]
+  \caption{Environments, hardware and frameworks.}
+  \label{tab:environments}
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{p{0.22\linewidth}p{0.36\linewidth}p{0.36\linewidth}}
+    \toprule
+    Component & Environment and hardware & Software and frameworks \\
+    \midrule
+    Tier 1: detector &
+      Edge: Raspberry Pi 3 Model B, Raspberry Pi OS 64-bit, Maono
+      AU-PM422 USB microphone &
+      Python 3, ALSA \texttt{arecord}, Edge Impulse Linux model
+      (\texttt{.eim}, AARCH64, float32), NumPy, requests \\
+    \addlinespace
+    Tier 2: server &
+      Edge server: Windows 10 desktop on the home network &
+      Python 3.14, Flask, PyTorch (CPU), NumPy, SQLite, plyer
+      notifications \\
+    \addlinespace
+    Edge model training &
+      Cloud: Edge Impulse Studio &
+      MFCC features, neural network classifier, ingestion and Studio
+      APIs \\
+    \addlinespace
+    Model deployment &
+      Desktop to Pi over Wi-Fi &
+      OpenSSH (\texttt{scp}, \texttt{ssh}), automatic model reload on
+      the Pi \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+We use Git with a public GitHub repository for all code and
+documentation. The \texttt{.gitignore} file keeps audio clips, the
+database, model binaries and the Edge Impulse API key out of the
+repository. GitHub link:
+\url{https://github.com/FortifyTank/delivery_driver_detector_server}
+
+%% ------------------------------------------------------------------
+\section{Design Decisions}
+
+\paragraph{Cascade instead of a single model.}
+The edge model has to run all the time on a Raspberry Pi~3, so it must be
+small, and small models make mistakes: our first edge model labeled
+keyboard typing as ``shopee'' with confidence 1.00. Instead of making the
+Pi model larger, we let it over-trigger and have the server verifier
+block false alarms. The Pi stays fast and the user still gets few false
+notifications.
+
+\paragraph{Minimal data transfer and privacy.}
+Streaming 16~kHz, 16-bit audio continuously is 32~KB/s, about 2.8~GB per
+day. Sending a 3-second clip only after a possible keyword is about
+96~KB per detection. Audio leaves the Pi only after a detection, and it
+stays on the home network.
+
+\paragraph{Edge server for verification, cloud for edge training.}
+Running the verifier on a desktop in the house gives low latency, no
+hosting cost, and keeps household audio at home. We use the Edge Impulse
+cloud only for what it does best: training and building an optimized
+model for embedded Linux. Only labeled clips are uploaded, not live
+audio.
+
+\paragraph{Edge Impulse for Tier 1, PyTorch for Tier 2.}
+Edge Impulse produces a ready-to-run Linux AARCH64 model with little
+effort and has an API we can automate. PyTorch gives us full control over
+the verifier and lets the server retrain it automatically from dashboard
+labels.
+
+\paragraph{Window and clip lengths.}
+Our first 1-second clips cut off a drawn-out ``tao poooo'', so we use
+2-second windows on both tiers. Detections send 3 seconds of audio so the
+whole word fits even when the Pi triggers early.
+
+\paragraph{Float32 instead of int8 on the Pi.}
+Edge Impulse estimated about the same latency for both (about 9~ms), and
+float32 kept the accuracy we had tested, so we deploy the unoptimized
+float32 build.
+
+\paragraph{Safe model updates.}
+Every model version of both tiers is kept with its metrics. A new
+verifier becomes active only if it does at least as well as the current
+one on the same validation clips. A new Pi model is deployed only if its
+test accuracy is not more than 2 points lower than the current one, and
+the previous model stays on the Pi as a backup.
+
+%% ------------------------------------------------------------------
+\section{Implementation}
+
+\subsection{Data collection and labels}
+
+A script on the Pi (\texttt{record\_samples.py}) records 2-second clips
+through the USB microphone and names each file by its label. We use four
+labels: \emph{taopo}, \emph{shopee}, \emph{unknown} (other speech,
+including ``tao'' or ``po'' alone and near-miss words such as ``hatdog'',
+``tapos'' and ``ano po'') and \emph{noise} (no speech: fan, typing,
+tapping, dogs, traffic). Any clip that contains ``tao po'' (for example
+``may tao po?'') is labeled taopo, and any clip that contains ``Shopee''
+is labeled shopee.
+
+The dataset was created from recordings of three group members; the dataset grew as the group members added recordings, both on the Pi and directly in Edge Impulse Studio. The Edge Impulse project now holds 753 recordings (25 minutes of audio), split 592 for training and 161 for testing (79\% / 21\%). On the server, the verifier trains on 783 clips: Pi recordings, labeled detections, and clips imported from Edge Impulse with import\_ ei.py, which skips any clip the server already has (116 noise, 262 shopee, 266 taopo and 139 unknown).
+
+\subsection{Edge model (Tier 1)}
+
+The Edge Impulse impulse uses a 2000~ms window at 16~kHz with
+zero-padding, an MFCC processing block and a neural network classifier.
+It is deployed as a Linux AARCH64 executable (\texttt{.eim}) in float32.
+The detector script reads audio with ALSA \texttt{arecord}, classifies
+the last 2 seconds every 0.5 seconds, and sends a clip when a keyword
+reaches 0.80 confidence. After a notified detection it waits 10 seconds
+before sending another clip; after a blocked one it waits only 2 seconds,
+so a false trigger cannot hide a real call that follows it.
+
+\subsection{Server verifier (Tier 2)}
+
+The verifier turns a 2-second window into a log-mel spectrogram with 40
+mel bands, 32~ms frames and a 10~ms hop ($40 \times 197$ values). The
+model is a 2D CNN with three convolution blocks (16, 32 and 64 filters),
+global average pooling, 30\% dropout and a 4-class output, with about
+72,500 parameters. It is trained with Adam (learning rate 0.001, weight
+decay 0.0001), a cosine learning-rate schedule, 40 epochs, batch size 32
+and class-weighted cross-entropy. Training adds random time shifts of up
+to 0.7~s, volume changes of 0.5 to 1.5 times, mixed-in background noise,
+and time and frequency masking. The server notifies only if the verifier
+gives the edge model's keyword a probability of at least 0.5.
+
+\subsection{Feedback loop and model management}
+
+The dashboard lists every detection with its audio player, the edge and
+verifier results, and buttons to label what was really said. A label is
+saved immediately and copies the clip into the training folders. One
+button trains a new verifier version from all recordings and labels. Each
+version is stored with its weights and metrics (accuracy, false-alarm
+rate, missed keywords, confusion matrix, latency). The validation split
+is fixed per file using a hash of the filename, so versions are compared
+on the same clips.
+
+\subsection{Cloud retraining loop for the edge model}
+
+A second button runs the cloud loop (\texttt{cloud\_sync.py}). It uploads
+new labeled clips to Edge Impulse through its ingestion API, cutting each
+3-second detection to its loudest 2 seconds to match the edge model's
+window, and lets Edge Impulse split them into training and test sets. It
+then starts a retraining job, runs model testing to get the accuracy,
+builds a new Linux AARCH64 model, downloads it, and copies it to the Pi
+over SSH. The new file is swapped in with a single rename, and the
+detector checks for a new model every 30 seconds and reloads it without
+stopping. If a clip is relabeled on the dashboard, the old sample is
+deleted in Edge Impulse and uploaded again with the new label. One run
+takes about 5 to 6 minutes.
+
+%% ------------------------------------------------------------------
+\section{Results}
+
+\subsection{Edge model}
+
+Table~\ref{tab:edge} shows the edge model versions. Version 1 was trained
+by hand on 206 clean recordings and reached 86.5\% test accuracy, with
+taopo at 100\% but unknown at only 50\% (confused with shopee 33\% of the
+time). Versions 2 and 3 were trained in the cloud after adding real
+detections from the gate. Their test sets include these noisier
+real-world clips, so their accuracy (66.7\% and 70.6\%) is not directly
+comparable with version 1: the test got harder, not only the model. Taopo
+stays above 94\%, while unknown (41\%) and shopee (68\%) remain the weak
+classes.
+
+\begin{table}[htbp]
+  \caption{Edge model versions (Edge Impulse test set).}
+  \label{tab:edge}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{lccccccc}
+    \toprule
+    Version
+      & \begin{tabular}{@{}c@{}}Clips\\in cloud\end{tabular}
+      & \begin{tabular}{@{}c@{}}Test\\windows\end{tabular}
+      & Accuracy & taopo & shopee & unknown & noise \\
+    \midrule
+    v1 (by hand) & 206 & 37 & 86.5\% & 100\% & 90\% & 50\% & 90\% \\
+    v2 (cloud)   & 356 & 75 & 66.7\% & 95\%  & 59\% & 35\% & 76\% \\
+    v3 (cloud)   & 405 & 85 & 70.6\% & 95\%  & 68\% & 41\% & 73\% \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{images/confusion-matrix.png}
+  \caption{Confusion matrix of the current edge model on the Edge Impulse
+    test set.}
+  \Description{Confusion matrix of the edge model over the four labels
+    taopo, shopee, unknown and noise.}
+  \label{fig:edge-confusion}
+\end{figure}
+
+\subsection{Server verifier}
+
+Table~\ref{tab:verifier} shows the verifier versions. The current version
+(v6) reached 93.8\% accuracy on 81 validation clips, with a 4.9\%
+false-alarm rate and 2.5\% missed keywords. Versions 1 to 4 were
+validated on random splits that changed as data was added, so only
+versions 5 and later are directly comparable.
+
+\begin{table}[htbp]
+  \caption{Server verifier versions.}
+  \label{tab:verifier}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    Version & Train / val & Accuracy & False & Missed & Latency \\
+            & clips       &          & alarms & keywords &       \\
+    \midrule
+    v1 & 165 / 41 & 92.7\%  & 9.5\%  & 0.0\% & 2.0 ms \\
+    v2 & 171 / 42 & 92.9\%  & 9.5\%  & 0.0\% & 2.7 ms \\
+    v3 & 206 / 52 & 100.0\% & 0.0\%  & 0.0\% & 2.0 ms \\
+    v4 & 244 / 61 & 88.5\%  & 15.6\% & 0.0\% & 2.4 ms \\
+    v5 & 285 / 71 & 93.0\%  & 8.6\%  & 2.8\% & 2.0 ms \\
+    v6 & 324 / 81 & 93.8\%  & 4.9\%  & 2.5\% & 3.0 ms \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Latency}
+
+On the Raspberry Pi~3, one edge classification of a 2-second window takes
+33 to 74~ms (Edge Impulse estimated about 9~ms on a Pi~4). The verifier
+takes about 2 to 3~ms per clip on the desktop. One cloud retraining run
+of the edge model, including upload, training, testing, build and
+deployment, takes about 5 to 6 minutes. From the moment someone finishes saying the keyword to the desktop notification takes about 3 seconds in our tests. This includes the extra second the Pi records after a detection, up to half a second until the next check, sending the clip, the verifier, and Windows showing the notification.
+%\todo{NEEDED: end-to-end time from the moment someone says the keyword to the notification.}
+
+\subsection{Live operation}
+
+From December 1 to 8, the Pi sent 211 detections to the server; 85 were
+notified and 126 were blocked by the verifier. We labeled 210 of them.
+Only 103 of the 210 (49\%) really contained a keyword, so the edge model
+alone would have produced about one false notification for every correct
+one. Of the 85 notifications, 67 contained a keyword (79\%). The verifier
+blocked 89 of the 107 false triggers (83\%), most of them typing and
+table tapping that the edge model heard as ``shopee''. It also blocked 36
+of the 103 real keywords, which shows the cost of the second check. These
+numbers mix verifier versions 1 to 6, so the current version should do
+better.
+%\todo{NEEDED: a short live test with the final models, for example each group member says each keyword 10 times at 1~m and 3~m, plus 30 minutes of normal household noise, counting correct notifications, missed calls and false alarms.}
+
+\subsection{Data transfer}
+
+Each detection sends about 96~KB (3 seconds of 16~kHz, 16-bit audio).
+Over the test week, 211 detections sent about 20~MB in total, compared
+with about 2.8~GB per day for continuous streaming.
+
+%% ------------------------------------------------------------------
+\section{Challenges and Solutions}
+
+\paragraph{Hardware.}
+The Arduino Uno R3 we had first has 2~KB of RAM, too little for audio
+keyword spotting, and the kit's sound sensor only reports loudness. The
+Raspberry Pi has no microphone input, so we added a USB microphone.
+
+\paragraph{Power.}
+Our generic 5~V 3~A adapter triggers under-voltage and throttling
+warnings on the Pi. We kept test sessions short and always shut the Pi
+down properly.
+%\todo{UPDATE if you switch to the official power supply.}
+
+\paragraph{Clip length.}
+1-second clips cut off the end of ``tao poooo'', so we re-recorded
+everything with 2-second clips.
+
+\paragraph{Cut-off detections.}
+Clips sent at the first trigger often held only half of the word, so the
+verifier rejected real keywords. The Pi now records 1 more second and
+sends 3 seconds.
+
+\paragraph{Hidden detections.}
+A 10-second cooldown after every detection meant that a false trigger,
+such as typing, could hide a real call a few seconds later. The long
+cooldown now applies only after a notified detection.
+
+\paragraph{Edge false positives.}
+Typing and table tapping were detected as ``shopee'' with full
+confidence. The verifier blocks most of these, and labeling them as noise
+teaches both models.
+
+\paragraph{Clean training data, noisy real data.}
+The first edge model was trained on clean recordings, mostly in one
+voice. Real detections from the gate are noisier and come from different
+voices, so the edge model's test accuracy dropped once those clips were
+added. We now record at the real location, with background noise and
+different speakers, and label real detections from the dashboard.
+
+\paragraph{Unfair comparisons.}
+The verifier's random validation split changed as data grew, so a better
+model could look worse. We fixed the split per file. The edge model's
+test set in Edge Impulse still grows with each upload, so for the edge
+model we allow a small drop before refusing to deploy.
+
+%% ------------------------------------------------------------------
+\section{Conclusion and Future Work}
+
+We built a working multi-tier system in which a low-cost Raspberry Pi
+listens for delivery calls, a server verifies them and notifies the user,
+and both models improve from labeled real detections: the verifier on the
+local server and the edge model through the Edge Impulse cloud. On real
+detections, the second check blocked 83\% of the edge model's false
+triggers, while sending only about 96~KB per detection. Future work: more
+speakers and recordings at the gate; data augmentation in Edge Impulse;
+sliding-window verification of the 3-second clips; starting the detector
+automatically when the Pi boots; phone notifications; and detecting other
+gate sounds such as knocking or a motorcycle stopping.
+
+%% Check every reference in references.bib before submitting.
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}
+\endinput
