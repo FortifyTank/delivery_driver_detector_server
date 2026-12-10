@@ -5,6 +5,7 @@ A multi-tier machine learning system that listens at the gate and notifies a PC 
 CEMCLRN / MAC-LRN end-of-term project: multi-tier ML system (**Edge** device + **Edge server** + **Cloud** training).
 
 **Team (De La Salle University):** Matthew Drew Fabregas, Paul John Placer, David Angelo Obar, Kane Joshua Ibanez, John Albert Teoxon.
+
 **Quick start:** on the desktop run `py server.py` and open http://localhost:5000; on the Pi run `python3 detector.py` in `~/delivery_driver_detector`. First time? See [`docs/SETUP_GUIDE.md`](docs/SETUP_GUIDE.md). Final paper: [`docs/Grp-4_CEMCLRN_Final-Paper.pdf`](docs/Grp-4_CEMCLRN_Final-Paper.pdf).
 ---
 
